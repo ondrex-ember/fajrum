@@ -379,6 +379,17 @@ const BAD = [/NaN/, /undefined/, /\[object/, /(^|[\s(~+\-–])\d+([.,]\d+)?\s?g(
       ev('G.tab="hrac"; render();');
       chk(['.fj-d5-title', '.fj-d5-identity', '.fj-d5-abilities', '.fj-d5-progress', '.fj-d5-timeline', '.fj-d5-stats'].every(s => !!q('.sec.fj-d5-journal > ' + s)), 'F3: Deník má všech 6 bloků jako přímé děti');
     }
+    {
+      Object.defineProperty(w, 'innerWidth', { value: 400, configurable: true }); ev('G.tab="overview"; render();');
+      chk(!doc.getElementById('app').classList.contains('desktop'), 'G1: při šířce 400 není desktop režim');
+      // G1: mobil — DOM, na který se váže rozložení „telefon na šířku“ (fajrum-g1-landscape.css), a start modulu
+      chk(typeof w.FajrumG1 === 'object' && typeof w.FajrumG1.finish === 'function', 'G1: modul FajrumG1 načten');
+      const app = doc.getElementById('app');
+      chk(!!app.querySelector(':scope > .hdr') && !!app.querySelector(':scope > .round-bar') && !!app.querySelector(':scope > details.fj-resources'), 'G1: hdr, round-bar a details.fj-resources jsou přímé děti #app');
+      chk(!!app.querySelector(':scope > .content-shell > .content') && !!app.querySelector(':scope > .content-shell > .action-bar') && !!app.querySelector(':scope > .content-shell > nav.fj-bottom-nav .fj-nav-scroll'), 'G1: content-shell obsahuje content, action-bar a nav se scrollem');
+      chk(!!app.querySelector('details.fj-resources > .res-bar .pill-row'), 'G1: res-bar má pill-row');
+      try { w.FajrumG1.finish(app); } catch (e) { chk(false, 'G1: finish() spadl: ' + e.message); }
+    }
     console.log('F1 tabs checked:', desk ? Object.keys({overview:1,furnace:1,production:1,storage:1,market:1,accounts:1,log:1,archiv:1,forest:1}).length : 0, 'KPI market:', desk ? ev('document.querySelectorAll(".fj-f1-kpi").length') : '-');
     scan('f1');
     console.log('F1 UI checks done');
