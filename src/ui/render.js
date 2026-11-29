@@ -7,9 +7,9 @@ function render(){
   if(window.FajrumUI)FajrumUI.finish(app,G,key=>{G.tab=key;render();});
   if(window.FajrumProducts)FajrumProducts.finish(app,G);
   if(window.FajrumRecipeUI)FajrumRecipeUI.finish(app,G);
-  if(window.FajrumCrew)FajrumCrew.finish(app,G,{taskOptions:workerTaskOptions,assign:setWorkerTask,profile:id=>{G._partaDetail=id;G._partaSubtab="profil";G.tab="parta";render();}});
+  if(window.FajrumCrew)FajrumCrew.finish(app,G,{taskOptions:workerTaskOptions,assign:setWorkerTask,taskBlock,taskBlockClick,activeWarn:taskActiveWarn,profile:id=>{G._partaDetail=id;G._partaSubtab="profil";G.tab="parta";render();}});
   if(window.FajrumMarket)FajrumMarket.finish(app,G,{quote:marketSaleQuote,prices:marketSalePrices,sell:sellItems,lines:contractLines,status:contractStatus});
-  if(window.FajrumVisuals)FajrumVisuals.finish(app,G,{prep:isPrepMonth(G.round,G.seasonTier||0),marketClosed:!!MARKET_CLOSED[G.round],stockKeys:Object.keys(marketSalePrices())});
+  if(window.FajrumVisuals)FajrumVisuals.finish(app,G,{prep:isPrepMonth(G.round,G.seasonTier||0),marketClosed:marketClosedNow(),stockKeys:Object.keys(marketSalePrices())});
   if(window.FajrumPortraits)FajrumPortraits.finish(app,G);
   if(window.FajrumWorksites)FajrumWorksites.finish(app,G);
   if(window.FajrumArt?.finish)FajrumArt.finish(app,G);
@@ -28,6 +28,9 @@ function render(){
   if(window.FajrumD6)FajrumD6.finish(app,G);
   if(window.FajrumD7)FajrumD7.finish(app,G);
   if(window.FajrumE1c)FajrumE1c.finish(app,G);
+  if(window.FajrumF1)FajrumF1.finish(app,G,{inPrep:isPrepMonth(G.round,G.seasonTier||0),tempering:isTemperingMonth(G.round,G.seasonTier||0)});   // F1: jednotné záhlaví záložek (desktop)
+  if(window.FajrumF2)FajrumF2.finish(app);   // F2: sbalitelný stavový pruh (desktop)
+  if(window.FajrumG1)FajrumG1.finish(app);   // G1: telefon na šířku (rozložení jako Android)
   if(visualScroll>0){const view=app.querySelector('.content');if(view)view.scrollTop=visualScroll;}
   return result;
 }

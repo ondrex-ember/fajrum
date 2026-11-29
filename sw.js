@@ -14,7 +14,7 @@
 // Update: nový SW čeká na zprávu SKIP_WAITING (toast v index.html), žádný
 // skipWaiting při instalaci a žádný automatický reload.
 
-const CORE = 'sklarska-hut-woodland-v1.35-modulation';
+const CORE = 'sklarska-hut-woodland-v1.40-mobile-landscape-g1';
 const MEDIA = 'sklarska-hut-woodland-v1';
 const PREFIX = 'sklarska-hut-';
 
@@ -29,6 +29,13 @@ const CORE_ASSETS = [
   '/ui/fajrum-e1-hero.css',
   '/ui/fajrum-d7-shell.js',
   '/ui/fajrum-d7-shell.css',
+  '/ui/fajrum-f1-tabhead.js',
+  '/ui/fajrum-f1-tabhead.css',
+  '/ui/fajrum-f2-statusfold.js',
+  '/ui/fajrum-f2-statusfold.css',
+  '/ui/fajrum-f3-crew-journal.css',
+  '/ui/fajrum-g1-landscape.js',
+  '/ui/fajrum-g1-landscape.css',
   '/ui/fajrum-d6-archive.js',
   '/ui/fajrum-d6-archive.css',
   '/ui/fajrum-d5-chronicle.js',
@@ -195,6 +202,7 @@ const MEDIA_ASSETS = [
   '/img/materials/wood.webp',
   '/img/materials/potash.webp',
   '/img/materials/sand.webp',
+  '/img/materials/forest.webp',
   '/img/products/historical-catalogue.webp',
   '/img/products/hodiny.webp',
   '/img/products/glass-atlas-alpha.webp',
