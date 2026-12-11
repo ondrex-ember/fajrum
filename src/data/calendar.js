@@ -15,8 +15,8 @@ const KUPEC_ROUNDS=[1,2,5];
 const MONTH_DATA=[
   {// 0 - Listopad
    icon:"❄️", phase_cs:"Příprava · Zima", phase_en:"Prep · Winter",
-   priority_cs:"Svoz dřeva! Na sněhu jedou sáně — těžba +50 %. Hvozd je konečný: kácej jen na palivo a potaš, které opravdu spotřebuješ.",
-   priority_en:"Haul wood! Sleds on snow — logging +50%. The forest is finite: cut only what fuel and potash will actually use.",
+   priority_cs:"Svoz dřeva! Na sněhu jedou sáně — těžba +50 %. Hvozd dorůstá jen pomalu: kácej jen na palivo a potaš, které opravdu spotřebuješ.",
+   priority_en:"Haul wood! Sleds on snow — logging +50%. The forest regrows only slowly: cut only what fuel and potash will actually use.",
    tip_cs:"Pec vyhasnutá. Čas na opravu vyzdívky a sušení pánví.",
    tip_en:"Furnace cold. Time to repair lining and dry crucibles.",
    trh_cs:"⛔ Trh uzavřen — cesty zasněženy", trh_en:"⛔ Market closed — roads snowed in"},

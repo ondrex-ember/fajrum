@@ -3,10 +3,18 @@
 // noWood (měsíce s prázdným skladem dříví), closedMonths (měsíce zavřeného trhu kvůli moru), lastOut (mzdy + pivo minulého měsíce, kr). Nic nelosuje.
 
 function fallInit(){return{hunger:0,wageMonths:0,wageSum:0,rentTerms:0,rentSum:0,noWood:0,closedMonths:0,lastOut:0};}
+// Android pojmenovává počítadla jinak (wages/wagesSum/rent/wood/closed); čtení přijme oba názvy, export (fallPortable) zapíše Android tvar.
+const FALL_ANDROID={wageMonths:"wages",wageSum:"wagesSum",rentTerms:"rent",noWood:"wood",closedMonths:"closed"};
+function fallPortable(f){
+  if(!f||typeof f!=="object"||Array.isArray(f))return f;
+  const out={};
+  for(const k of Object.keys(f))out[FALL_ANDROID[k]||k]=f[k];
+  return out;
+}
 function fallSanitize(f){
   const out=fallInit();
   if(!f||typeof f!=="object"||Array.isArray(f))return out;
-  for(const k of Object.keys(out)){const v=f[k];out[k]=Number.isSafeInteger(v)&&v>0?Math.min(k.endsWith("Sum")||k==="lastOut"?1e9:9999,v):0;}
+  for(const k of Object.keys(out)){const v=f[k]!==undefined?f[k]:f[FALL_ANDROID[k]];out[k]=Number.isSafeInteger(v)&&v>0?Math.min(k.endsWith("Sum")||k==="lastOut"?1e9:9999,v):0;}
   return out;
 }
 // Součet za měsíc (volá processRound): vstup = hodnoty právě zpracovaného měsíce

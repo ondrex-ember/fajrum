@@ -1024,8 +1024,8 @@ const KUPEC_ROUNDS=[1,2,5];
 const MONTH_DATA=[
   {// 0 - Listopad
    icon:"❄️", phase_cs:"Příprava · Zima", phase_en:"Prep · Winter",
-   priority_cs:"Svoz dřeva! Na sněhu jedou sáně — těžba +50 %. Hvozd je konečný: kácej jen na palivo a potaš, které opravdu spotřebuješ.",
-   priority_en:"Haul wood! Sleds on snow — logging +50%. The forest is finite: cut only what fuel and potash will actually use.",
+   priority_cs:"Svoz dřeva! Na sněhu jedou sáně — těžba +50 %. Hvozd dorůstá jen pomalu: kácej jen na palivo a potaš, které opravdu spotřebuješ.",
+   priority_en:"Haul wood! Sleds on snow — logging +50%. The forest regrows only slowly: cut only what fuel and potash will actually use.",
    tip_cs:"Pec vyhasnutá. Čas na opravu vyzdívky a sušení pánví.",
    tip_en:"Furnace cold. Time to repair lining and dry crucibles.",
    trh_cs:"⛔ Trh uzavřen — cesty zasněženy", trh_en:"⛔ Market closed — roads snowed in"},
@@ -1893,7 +1893,7 @@ const WERKSTAT_PROFS=["tavic","foukat_lesni","foukat_kristal","foukat_dekor","fo
 const TASK_CS={logging:"Kácení",quarry:"Lůmek",potash:"Loužírna",panev:"Pánvař",formar:"Formař",water:"Voda",clay:"Jíl",field:"Políčko",reforest:"Výsadba",idle:"Odpočinek",werkstat:"⚒️ Verštat",cereni:"🫧 Čeření"};
 const TASK_EN={logging:"Logging",quarry:"Quarry",potash:"Potash",panev:"Crucible-maker",formar:"Mould-maker",water:"Water",clay:"Clay",field:"Field",reforest:"Reforest",idle:"Rest",werkstat:"⚒️ Workshop",cereni:"🫧 Fining"};
 const TASK_INFO_CS={
-  logging:  "Kácení — 1 parcela hvozdu = 4 🪵 (1–6 parcel/kolo), +únava. Hvozd je konečný. Zimní bonus ×1.5",
+  logging:  "Kácení — 1 parcela hvozdu = 4 🪵 (1–6 parcel/kolo), +únava. Hvozd dorůstá jen pomalu (pomáhá výsadba). Zimní bonus ×1.5",
   quarry:   "Lůmek — +vápenec, +jíl, +únava",
   potash:   "Loužírna — spálí podíl Potaš ze zásoby dřeva (6🪵→1🌿). Várka = 2 potaš, víc nepotřebuješ. +únava",
   panev:    "Pánvař — vyrábí pánve (zrají 6 kol)",
@@ -1907,7 +1907,7 @@ const TASK_INFO_CS={
   cereni:   "Čeření — burel (MnO₂) nebo antimon odbarví a zlepší příští dávku křišťálu (+1★, max 2 uložené); arsen dá +2★ najednou (tavič se víc unaví). Jen tavič v kampani."
 };
 const TASK_INFO_EN={
-  logging:  "Logging — 1 forest parcel = 4 🪵 (1–6 parcels/round), +fatigue. Forest is finite. Winter bonus ×1.5",
+  logging:  "Logging — 1 forest parcel = 4 🪵 (1–6 parcels/round), +fatigue. The forest regrows only slowly (reforesting helps). Winter bonus ×1.5",
   quarry:   "Quarry — +limestone, +clay, +fatigue",
   potash:   "Potash — burns the Potash share of wood stock (6🪵→1🌿). A batch needs 2 potash, no more. +fatigue",
   panev:    "Crucible — makes crucibles (cure 6 rounds)",
@@ -4154,17 +4154,58 @@ function fateChoose(id){
   return true;
 }
 
-// Čištění savu: doznívající efekty {k,v,from,to}, čekající událost {kind,season,round}, historie
+// ── Přenositelnost savu web ↔ Android (jen tvar uloženého stavu; počítání a losování zůstávají každé své) ──
+// Android: pending {id,season,round,kind=druh počasí,cause?}, lastSeason, plan {season,round}, plagueSeason, result,
+//   fx [{key, mul|add, from, until}] (until je EXKLUZIVNÍ). Web: pending {kind=druh události,season,round}, done, plague {season,round,src}, hist,
+//   fx [{k,v,from,to}] (to je INKLUZIVNÍ; frostMorale je absolutní nálada, marketClosed true). Čtení přijme oba tvary, export (portableSave) zapíše Android tvar.
+const FATE_ID_TO_ANDROID={forest:"forestLaw"};
+const FATE_ID_FROM_ANDROID={forestLaw:"forest"};
+function _fateFrostBase(){return(typeof ECON2!=="undefined"&&ECON2.weather&&ECON2.weather.fx&&ECON2.weather.fx.frost&&ECON2.weather.fx.frost.morale)||5;}
+// Jedna položka doznívajícího efektu v libovolném tvaru → webový {k,v,from,to} nebo null
+function _fateFxIn(e,KEYS){
+  if(!e||typeof e!=="object")return null;
+  let k,v,from,to;
+  if(typeof e.key==="string"){   // Android
+    k=e.key;from=e.from;to=Number.isSafeInteger(e.until)?e.until-1:NaN;
+    if(k==="fatigue")v=e.add;
+    else if(k==="marketClosed")v=typeof e.add==="number"&&e.add>0?true:undefined;
+    else if(k==="frostMorale")v=typeof e.mul==="number"?Math.round(e.mul*_fateFrostBase()*100)/100:undefined;
+    else v=e.mul;
+  }else{k=e.k;v=e.v;from=e.from;to=e.to;}
+  if(!KEYS.includes(k)||!(typeof v==="number"&&isFinite(v)||v===true))return null;
+  if(!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||to<from)return null;
+  return{k,v,from,to};
+}
+// Webový stav → Android tvar (pro export); kopie, G se nemění
+function fatePortable(f){
+  if(!f||typeof f!=="object"||Array.isArray(f))return f;
+  const base=_fateFrostBase(),out={pending:null,lastSeason:f.done>0?f.done:0,fx:[],result:null,plagueSeason:f.plagueSeason>0?f.plagueSeason:0};
+  for(const e of f.fx||[]){
+    const o={key:e.k,from:e.from,until:e.to+1};
+    if(e.k==="fatigue")o.add=e.v;
+    else if(e.k==="marketClosed")o.add=e.v?1:0;
+    else if(e.k==="frostMorale")o.mul=Math.round(e.v/base*1000)/1000;
+    else o.mul=e.v;
+    out.fx.push(o);
+  }
+  if(f.pending)out.pending={id:FATE_ID_TO_ANDROID[f.pending.kind]||f.pending.kind,season:f.pending.season,round:f.pending.round,kind:weatherKind(f.pending.season,f.pending.round)};
+  if(f.plague)out.plan={season:f.plague.season,round:f.plague.round};
+  if(Array.isArray(f.hist)&&f.hist.length)out.hist=f.hist.map(h=>({...h}));
+  return out;
+}
+
+// Čištění savu: doznívající efekty, čekající událost, historie (webový i Android tvar → webový)
 function fateSanitize(f){
   const out=fateInit();
   if(!f||typeof f!=="object"||Array.isArray(f))return out;
   const KEYS=["logMult","priceMult","fieldMult","fatigue","frostMorale","marketClosed"];
-  if(Array.isArray(f.fx))out.fx=f.fx.filter(e=>e&&typeof e==="object"&&KEYS.includes(e.k)&&(typeof e.v==="number"&&isFinite(e.v)||e.v===true)&&Number.isSafeInteger(e.from)&&Number.isSafeInteger(e.to)&&e.to>=e.from).slice(0,40).map(e=>({k:e.k,v:e.v,from:e.from,to:e.to}));
-  const p=f.pending;
-  if(p&&typeof p==="object"&&typeof p.kind==="string"&&FATE.kinds[p.kind]&&Number.isSafeInteger(p.season)&&Number.isSafeInteger(p.round))out.pending={kind:p.kind,season:p.season,round:p.round};
-  out.done=Number.isSafeInteger(f.done)&&f.done>0?f.done:0;
+  if(Array.isArray(f.fx))out.fx=f.fx.map(e=>_fateFxIn(e,KEYS)).filter(Boolean).slice(0,40);
+  const p=f.pending,pk=p&&typeof p==="object"?(typeof p.id==="string"?(FATE_ID_FROM_ANDROID[p.id]||p.id):p.kind):null;
+  if(p&&typeof p==="object"&&typeof pk==="string"&&FATE.kinds[pk]&&Number.isSafeInteger(p.season)&&Number.isSafeInteger(p.round))out.pending={kind:pk,season:p.season,round:p.round};
+  const dn=Number.isSafeInteger(f.done)?f.done:f.lastSeason;   // Android: lastSeason
+  out.done=Number.isSafeInteger(dn)&&dn>0?dn:0;
   out.plagueSeason=Number.isSafeInteger(f.plagueSeason)&&f.plagueSeason>0?f.plagueSeason:0;
-  const pl=f.plague;
+  const pl=f.plague||f.plan;   // Android: plan {season,round} (jen z vojska)
   if(pl&&typeof pl==="object"&&Number.isSafeInteger(pl.season)&&Number.isSafeInteger(pl.round)&&pl.round>=0&&pl.round<=11)out.plague={season:pl.season,round:pl.round,src:pl.src==="heat"?"heat":"army"};
   if(Array.isArray(f.hist))out.hist=f.hist.filter(e=>e&&typeof e==="object"&&typeof e.kind==="string"&&typeof e.opt==="string"&&Number.isSafeInteger(e.season)&&Number.isSafeInteger(e.round)).slice(-24).map(e=>({season:e.season,round:e.round,kind:e.kind,opt:e.opt,hit:e.hit===true?true:e.hit===false?false:null}));
   return out;
@@ -4174,10 +4215,18 @@ function fateSanitize(f){
 // noWood (měsíce s prázdným skladem dříví), closedMonths (měsíce zavřeného trhu kvůli moru), lastOut (mzdy + pivo minulého měsíce, kr). Nic nelosuje.
 
 function fallInit(){return{hunger:0,wageMonths:0,wageSum:0,rentTerms:0,rentSum:0,noWood:0,closedMonths:0,lastOut:0};}
+// Android pojmenovává počítadla jinak (wages/wagesSum/rent/wood/closed); čtení přijme oba názvy, export (fallPortable) zapíše Android tvar.
+const FALL_ANDROID={wageMonths:"wages",wageSum:"wagesSum",rentTerms:"rent",noWood:"wood",closedMonths:"closed"};
+function fallPortable(f){
+  if(!f||typeof f!=="object"||Array.isArray(f))return f;
+  const out={};
+  for(const k of Object.keys(f))out[FALL_ANDROID[k]||k]=f[k];
+  return out;
+}
 function fallSanitize(f){
   const out=fallInit();
   if(!f||typeof f!=="object"||Array.isArray(f))return out;
-  for(const k of Object.keys(out)){const v=f[k];out[k]=Number.isSafeInteger(v)&&v>0?Math.min(k.endsWith("Sum")||k==="lastOut"?1e9:9999,v):0;}
+  for(const k of Object.keys(out)){const v=f[k]!==undefined?f[k]:f[FALL_ANDROID[k]];out[k]=Number.isSafeInteger(v)&&v>0?Math.min(k.endsWith("Sum")||k==="lastOut"?1e9:9999,v):0;}
   return out;
 }
 // Součet za měsíc (volá processRound): vstup = hodnoty právě zpracovaného měsíce
@@ -7420,6 +7469,13 @@ function saveguardAssertSafe(value,depth=0){
     saveguardAssertSafe(value[key],depth+1);
   }
 }
+// Export do souboru: u nové ekonomiky se fate/fall zapíšou v tvaru, který čte Android (viz fate.js, ladder.js). Kopie, G se nemění.
+function portableSave(g){
+  const o={...g};
+  if(g&&g._econ===2){o.fate=fatePortable(g.fate);o.fall=fallPortable(g.fall);}
+  return o;
+}
+
 function validateGameSave(saved){
   if(!saveguardIsObject(saved))throw new Error("Save must be an object");
   saveguardAssertSafe(saved);
@@ -15763,7 +15819,7 @@ function renderTabSettings(ctx){
     h("span",{class:"settings-label"},L==="cs"?"Stáhnout uložení (.json)":"Download save (.json)"),
     h("button",{class:"btn btn-s btn-p",
       onClick:()=>{
-        const data=JSON.stringify(G,null,2);
+        const data=JSON.stringify(portableSave(G),null,2);
         const blob=new Blob([data],{type:"application/json"});
         const url=URL.createObjectURL(blob);
         const a=document.createElement("a");

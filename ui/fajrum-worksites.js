@@ -15,11 +15,19 @@
   if(task==='werkstat'&&worker.prof==='rytec')return 'engraving';
   return null;
  }
- function picture(key,L,decorative){
-  const frame=el('span','fj-worksite-picture'),img=el('img');
-  img.src='img/worksites/'+key+'.webp';img.width=1536;img.height=1024;img.alt=decorative?'':places[key]['alt_'+L];img.loading='lazy';img.decoding='async';
+ // Scéna lesa podle hustoty (stejná pravidla jako Android Art.kt a hut v fajrum-artwork.js): world/forest[-thinned|-cleared] → world/forest → worksites/forestry
+ function forestScene(state){
+  const f=Number(state.forest),cap=Number(state.forestMax)||80,chain=[];
+  if(state.forest!=null&&Number.isFinite(f)&&f>=0&&cap>0){const r=f/cap;if(f===0||r<=.25)chain.push('img/world/forest-cleared.webp');else if(r<.6)chain.push('img/world/forest-thinned.webp');}
+  chain.push('img/world/forest.webp','img/worksites/forestry.webp');
+  return chain;
+ }
+ window.fajrumForestScene=forestScene;
+ function picture(key,L,decorative,chain){
+  const frame=el('span','fj-worksite-picture'),img=el('img'),srcs=chain||['img/worksites/'+key+'.webp'];let i=0;
+  img.src=srcs[0];img.width=1536;img.height=1024;img.alt=decorative?'':places[key]['alt_'+L];img.loading='lazy';img.decoding='async';
   if(decorative)frame.setAttribute('aria-hidden','true');
-  img.addEventListener('error',()=>{frame.classList.add('is-unavailable');img.remove();},{once:true});frame.append(img);return frame;
+  img.addEventListener('error',()=>{if(++i<srcs.length){img.src=srcs[i];return;}frame.classList.add('is-unavailable');img.remove();});frame.append(img);return frame;
  }
  function figures(key,state,L){
   const cs=L==='cs',workers=state.workers||[],res=state.res||{};
@@ -38,17 +46,18 @@
     (cs?'Kusy k rytí: ':'Pieces to engrave: ')+ENGRAVE_INPUTS.reduce((sum,key)=>sum+(Array.isArray(state[key])?state[key].length:0),0)
   ];
  }
- function card(key,state){
+ function card(key,state,section){
   const L=state.lang==='en'?'en':'cs',n=el('figure','fj-worksite-card');n.dataset.worksite=key;
+  const scene=key==='forestry'&&section&&section.id==='fj-forest-work';   // záložka Les: obraz podle hustoty lesa
   const copy=el('figcaption','fj-worksite-copy');copy.append(el('h3','',places[key][L]));
   for(const line of figures(key,state,L))copy.append(el('p','',line));
-  n.append(picture(key,L,false),copy);return n;
+  n.append(picture(key,L,false,scene?forestScene(state):null),copy);return n;
  }
  function finish(app,state){
   if(state.phase!=='playing')return;
   for(const section of app.querySelectorAll('.sec[data-worksite]')){
    const key=section.dataset.worksite;if(!places[key]||section.querySelector('.fj-worksite-card'))continue;
-   const title=section.querySelector('.sec-title');if(title)title.after(card(key,state));
+   const title=section.querySelector('.sec-title');if(title)title.after(card(key,state,section));
   }
  }
  function decorateTask(button,task,worker,L){

@@ -22,6 +22,13 @@ function saveguardAssertSafe(value,depth=0){
     saveguardAssertSafe(value[key],depth+1);
   }
 }
+// Export do souboru: u nové ekonomiky se fate/fall zapíšou v tvaru, který čte Android (viz fate.js, ladder.js). Kopie, G se nemění.
+function portableSave(g){
+  const o={...g};
+  if(g&&g._econ===2){o.fate=fatePortable(g.fate);o.fall=fallPortable(g.fall);}
+  return o;
+}
+
 function validateGameSave(saved){
   if(!saveguardIsObject(saved))throw new Error("Save must be an object");
   saveguardAssertSafe(saved);

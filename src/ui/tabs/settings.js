@@ -13,7 +13,7 @@ function renderTabSettings(ctx){
     h("span",{class:"settings-label"},L==="cs"?"Stáhnout uložení (.json)":"Download save (.json)"),
     h("button",{class:"btn btn-s btn-p",
       onClick:()=>{
-        const data=JSON.stringify(G,null,2);
+        const data=JSON.stringify(portableSave(G),null,2);
         const blob=new Blob([data],{type:"application/json"});
         const url=URL.createObjectURL(blob);
         const a=document.createElement("a");

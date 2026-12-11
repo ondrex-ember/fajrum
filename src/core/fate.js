@@ -195,17 +195,58 @@ function fateChoose(id){
   return true;
 }
 
-// Čištění savu: doznívající efekty {k,v,from,to}, čekající událost {kind,season,round}, historie
+// ── Přenositelnost savu web ↔ Android (jen tvar uloženého stavu; počítání a losování zůstávají každé své) ──
+// Android: pending {id,season,round,kind=druh počasí,cause?}, lastSeason, plan {season,round}, plagueSeason, result,
+//   fx [{key, mul|add, from, until}] (until je EXKLUZIVNÍ). Web: pending {kind=druh události,season,round}, done, plague {season,round,src}, hist,
+//   fx [{k,v,from,to}] (to je INKLUZIVNÍ; frostMorale je absolutní nálada, marketClosed true). Čtení přijme oba tvary, export (portableSave) zapíše Android tvar.
+const FATE_ID_TO_ANDROID={forest:"forestLaw"};
+const FATE_ID_FROM_ANDROID={forestLaw:"forest"};
+function _fateFrostBase(){return(typeof ECON2!=="undefined"&&ECON2.weather&&ECON2.weather.fx&&ECON2.weather.fx.frost&&ECON2.weather.fx.frost.morale)||5;}
+// Jedna položka doznívajícího efektu v libovolném tvaru → webový {k,v,from,to} nebo null
+function _fateFxIn(e,KEYS){
+  if(!e||typeof e!=="object")return null;
+  let k,v,from,to;
+  if(typeof e.key==="string"){   // Android
+    k=e.key;from=e.from;to=Number.isSafeInteger(e.until)?e.until-1:NaN;
+    if(k==="fatigue")v=e.add;
+    else if(k==="marketClosed")v=typeof e.add==="number"&&e.add>0?true:undefined;
+    else if(k==="frostMorale")v=typeof e.mul==="number"?Math.round(e.mul*_fateFrostBase()*100)/100:undefined;
+    else v=e.mul;
+  }else{k=e.k;v=e.v;from=e.from;to=e.to;}
+  if(!KEYS.includes(k)||!(typeof v==="number"&&isFinite(v)||v===true))return null;
+  if(!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||to<from)return null;
+  return{k,v,from,to};
+}
+// Webový stav → Android tvar (pro export); kopie, G se nemění
+function fatePortable(f){
+  if(!f||typeof f!=="object"||Array.isArray(f))return f;
+  const base=_fateFrostBase(),out={pending:null,lastSeason:f.done>0?f.done:0,fx:[],result:null,plagueSeason:f.plagueSeason>0?f.plagueSeason:0};
+  for(const e of f.fx||[]){
+    const o={key:e.k,from:e.from,until:e.to+1};
+    if(e.k==="fatigue")o.add=e.v;
+    else if(e.k==="marketClosed")o.add=e.v?1:0;
+    else if(e.k==="frostMorale")o.mul=Math.round(e.v/base*1000)/1000;
+    else o.mul=e.v;
+    out.fx.push(o);
+  }
+  if(f.pending)out.pending={id:FATE_ID_TO_ANDROID[f.pending.kind]||f.pending.kind,season:f.pending.season,round:f.pending.round,kind:weatherKind(f.pending.season,f.pending.round)};
+  if(f.plague)out.plan={season:f.plague.season,round:f.plague.round};
+  if(Array.isArray(f.hist)&&f.hist.length)out.hist=f.hist.map(h=>({...h}));
+  return out;
+}
+
+// Čištění savu: doznívající efekty, čekající událost, historie (webový i Android tvar → webový)
 function fateSanitize(f){
   const out=fateInit();
   if(!f||typeof f!=="object"||Array.isArray(f))return out;
   const KEYS=["logMult","priceMult","fieldMult","fatigue","frostMorale","marketClosed"];
-  if(Array.isArray(f.fx))out.fx=f.fx.filter(e=>e&&typeof e==="object"&&KEYS.includes(e.k)&&(typeof e.v==="number"&&isFinite(e.v)||e.v===true)&&Number.isSafeInteger(e.from)&&Number.isSafeInteger(e.to)&&e.to>=e.from).slice(0,40).map(e=>({k:e.k,v:e.v,from:e.from,to:e.to}));
-  const p=f.pending;
-  if(p&&typeof p==="object"&&typeof p.kind==="string"&&FATE.kinds[p.kind]&&Number.isSafeInteger(p.season)&&Number.isSafeInteger(p.round))out.pending={kind:p.kind,season:p.season,round:p.round};
-  out.done=Number.isSafeInteger(f.done)&&f.done>0?f.done:0;
+  if(Array.isArray(f.fx))out.fx=f.fx.map(e=>_fateFxIn(e,KEYS)).filter(Boolean).slice(0,40);
+  const p=f.pending,pk=p&&typeof p==="object"?(typeof p.id==="string"?(FATE_ID_FROM_ANDROID[p.id]||p.id):p.kind):null;
+  if(p&&typeof p==="object"&&typeof pk==="string"&&FATE.kinds[pk]&&Number.isSafeInteger(p.season)&&Number.isSafeInteger(p.round))out.pending={kind:pk,season:p.season,round:p.round};
+  const dn=Number.isSafeInteger(f.done)?f.done:f.lastSeason;   // Android: lastSeason
+  out.done=Number.isSafeInteger(dn)&&dn>0?dn:0;
   out.plagueSeason=Number.isSafeInteger(f.plagueSeason)&&f.plagueSeason>0?f.plagueSeason:0;
-  const pl=f.plague;
+  const pl=f.plague||f.plan;   // Android: plan {season,round} (jen z vojska)
   if(pl&&typeof pl==="object"&&Number.isSafeInteger(pl.season)&&Number.isSafeInteger(pl.round)&&pl.round>=0&&pl.round<=11)out.plague={season:pl.season,round:pl.round,src:pl.src==="heat"?"heat":"army"};
   if(Array.isArray(f.hist))out.hist=f.hist.filter(e=>e&&typeof e==="object"&&typeof e.kind==="string"&&typeof e.opt==="string"&&Number.isSafeInteger(e.season)&&Number.isSafeInteger(e.round)).slice(-24).map(e=>({season:e.season,round:e.round,kind:e.kind,opt:e.opt,hit:e.hit===true?true:e.hit===false?false:null}));
   return out;

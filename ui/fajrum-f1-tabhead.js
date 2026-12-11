@@ -131,8 +131,9 @@
     if(!q(content,':scope > .fj-forest-sec'))return;
     const hero=el('section','fj-section-art fj-f1-forest');hero.dataset.artTab='forest';
     const fig=el('figure','fj-section-art-figure'),img=el('img','fj-section-art-image');
-    img.src='img/worksites/forestry.webp';img.alt=cs?'Špalky, sekera a sazenice na lesní mýtině':'Logs, axe and saplings in a forest clearing';img.width=1536;img.height=1024;img.loading='eager';img.decoding='async';
-    img.addEventListener('error',()=>{img.remove();fig.classList.add('is-unavailable');},{once:true});
+    const chain=window.fajrumForestScene?window.fajrumForestScene(state):['img/worksites/forestry.webp'];let ci=0;   // scéna podle hustoty lesa, záložně forestry.webp
+    img.src=chain[0];img.alt=cs?'Les podle hustoty hvozdu · špalky, sekera a sazenice':'Forest by density · logs, axe and saplings';img.width=1536;img.height=1024;img.loading='eager';img.decoding='async';
+    img.addEventListener('error',()=>{if(++ci<chain.length){img.src=chain[ci];return;}img.remove();fig.classList.add('is-unavailable');});
     const cap=el('figcaption','fj-section-art-caption');cap.append(el('span','',cs?'Lesní huť · Fajrum':'Forest glassworks · Fajrum'),el('h2','',cs?'Hvozd':'The forest'));
     fig.append(img,cap);hero.append(fig);
     const f2=state.forest2||{},max=state.forestMax||0,s=state.forest||0,y=f2.y||0,z=f2.z||0,p=Math.max(0,max-s-y-z);

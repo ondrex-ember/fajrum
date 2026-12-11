@@ -185,7 +185,7 @@ const WERKSTAT_PROFS=["tavic","foukat_lesni","foukat_kristal","foukat_dekor","fo
 const TASK_CS={logging:"Kácení",quarry:"Lůmek",potash:"Loužírna",panev:"Pánvař",formar:"Formař",water:"Voda",clay:"Jíl",field:"Políčko",reforest:"Výsadba",idle:"Odpočinek",werkstat:"⚒️ Verštat",cereni:"🫧 Čeření"};
 const TASK_EN={logging:"Logging",quarry:"Quarry",potash:"Potash",panev:"Crucible-maker",formar:"Mould-maker",water:"Water",clay:"Clay",field:"Field",reforest:"Reforest",idle:"Rest",werkstat:"⚒️ Workshop",cereni:"🫧 Fining"};
 const TASK_INFO_CS={
-  logging:  "Kácení — 1 parcela hvozdu = 4 🪵 (1–6 parcel/kolo), +únava. Hvozd je konečný. Zimní bonus ×1.5",
+  logging:  "Kácení — 1 parcela hvozdu = 4 🪵 (1–6 parcel/kolo), +únava. Hvozd dorůstá jen pomalu (pomáhá výsadba). Zimní bonus ×1.5",
   quarry:   "Lůmek — +vápenec, +jíl, +únava",
   potash:   "Loužírna — spálí podíl Potaš ze zásoby dřeva (6🪵→1🌿). Várka = 2 potaš, víc nepotřebuješ. +únava",
   panev:    "Pánvař — vyrábí pánve (zrají 6 kol)",
@@ -199,7 +199,7 @@ const TASK_INFO_CS={
   cereni:   "Čeření — burel (MnO₂) nebo antimon odbarví a zlepší příští dávku křišťálu (+1★, max 2 uložené); arsen dá +2★ najednou (tavič se víc unaví). Jen tavič v kampani."
 };
 const TASK_INFO_EN={
-  logging:  "Logging — 1 forest parcel = 4 🪵 (1–6 parcels/round), +fatigue. Forest is finite. Winter bonus ×1.5",
+  logging:  "Logging — 1 forest parcel = 4 🪵 (1–6 parcels/round), +fatigue. The forest regrows only slowly (reforesting helps). Winter bonus ×1.5",
   quarry:   "Quarry — +limestone, +clay, +fatigue",
   potash:   "Potash — burns the Potash share of wood stock (6🪵→1🌿). A batch needs 2 potash, no more. +fatigue",
   panev:    "Crucible — makes crucibles (cure 6 rounds)",
