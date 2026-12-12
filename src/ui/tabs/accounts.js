@@ -275,6 +275,7 @@ function renderTabAccounts(ctx){
   relPanel.append(h("div",{style:{fontSize:"11px",fontWeight:"600",color:"#8b5e34",marginBottom:"8px"}},
     "🤝 "+(L==="cs"?"Vztahy s obchodními partnery":"Trade partner relations")));
   partnerIds().forEach(id=>relPanel.append(partnerCard(id)));
+  {const sp=storyRelPanel();if(sp)relPanel.append(sp);}
   if(subOn("accounts","relations"))hutSec.append(relPanel);
   if(subOn("accounts","fame"))renderSeasonUpgrades(hutSec);
   content.append(hutSec);

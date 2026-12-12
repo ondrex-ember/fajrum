@@ -3328,6 +3328,74 @@ const GUIDE_STEPS={
   "hint_en": "No free worker."
  }
 };
+// Pozdní příběhová linka Části 1: hajný a panský písař (Klíč 2 stěhování hutě, spec claude/part2-estate-spec.md §12).
+// VŠECHNA ČÍSLA JSOU NEKALIBROVANÝ PLACEHOLDER (čeká na pozdní save). Texty a jména postav jsou placeholder k ověření s tátou (spec §15).
+// Jen obsah, žádná logika: core/story.js čte prahy odtud. Peníze v krejcarech (1 zl = 100 kr). Master pro nové mechaniky je Android; formát je přenositelný do content/STORY_NPCS.json.
+const STORY_NPCS={
+  rules:{
+    hajny:{
+      appearTier:2,          // hajný se ohlásí od tieru (bot tier 2 nedosáhl, proto spíš pozdě; snížit podle pozdního savu)
+      appearSeason:4,        // a nejdřív od sezóny
+      hireCost:1800,         // jednorázově, 18 zl (spec §4: nábor NPC kolem 18 zl); bez mzdy, bez místa v partě
+      gapMonths:[6,12]       // měsíců od najmutí do lv2 a od lv2 do lv3 (znalosti 3 = podmínka Klíče 2)
+    },
+    pisar:{
+      listinaFee:3000        // poplatek za listinu o přesunu, 30 zl
+    },
+    move:{                   // Klíč 1 (tlak): stojící les ≤ ratio × forestMax v `streak` po sobě jdoucích meziobdobích,
+      ratio:0.25,            // nebo strop `cap` parcel a nouzové dřevo ≥ `emergBuys`× za sezónu
+      streak:2,
+      cap:200,
+      emergBuys:3,
+      buyoutA:90000,         // odkup (a) ≈ 900 zl (kr); jen pro odhad nákladu cesty (zatím se nikde neplatí)
+      costShare:[0.4,0.6]    // placeholder: náklad cesty a stavby nové hutě = 40–60 % odkupu (a), čeká na kalibraci
+    }
+  },
+  npcs:{
+    hajny:{emoji:"🪓",portrait:null,name:"",role_cs:"Hajný",role_en:"Forester",
+      bio_cs:"Hlídá panský les a zná i ty kouty, kam se sekera ještě nedostala. Ví, kde les dorůstá a kde ho ničí pastva.",
+      bio_en:"He watches the lord's forest and knows even the corners the axe has not reached. He knows where the wood regrows and where grazing destroys it.",
+      lv_cs:["Neznámý","Zná hvozd","Zná i okolní lesy","Zná lokality za horami"],
+      lv_en:["Unknown","Knows the wood","Knows the neighbouring forests","Knows places beyond the hills"]},
+    pisar:{emoji:"🖋️",portrait:null,name:"",role_cs:"Panský písař",role_en:"Manorial clerk",
+      bio_cs:"Vede účty a listiny panství. Bez jeho pečeti se žádná huť nepohne ani o sáh.",
+      bio_en:"He keeps the estate's accounts and charters. Without his seal no glasshouse moves even a fathom."}
+  },
+  patrons:{
+    church:{emoji:"🕊️",cs:"církev",en:"the Church"},
+    noble:{emoji:"⚔️",cs:"šlechta",en:"the nobility"},
+    trade:{emoji:"🌍",cs:"obchod",en:"the trade"}
+  },
+  steps:{
+    hajny_arrive:{npc:"hajny",
+      cs:"U vrat stojí muž s puškou přes rameno. „Jsem hajný z panského lesa. Slyšel jsem, že ti hvozd řídne. Znám okolí a vím, kde les ještě roste. Půjdu ti na ruku za {cost}, jen mi musíš věřit.“",
+      en:"A man with a gun over his shoulder stands at the gate. \"I am the forester of the lord's wood. I hear your wood is thinning. I know the land and where the forest still grows. I will help you for {cost}, but you must trust me.\"",
+      cta_cs:"Najmout hajného ({cost})",cta_en:"Hire the forester ({cost})",
+      hint_cs:"Chybí peníze.",hint_en:"Not enough coin."},
+    hajny_lv2:{npc:"hajny",
+      cs:"Hajný tě vzal do lesa. Ukázal ti, kde se les obnovuje sám a kde ho hubí pastva. „Sázej tam, kde stál starý les, a nech mlází odrůst. Sekera sama nestačí.“",
+      en:"The forester took you into the wood. He showed you where the forest renews itself and where grazing kills it. \"Plant where the old wood stood and let the saplings grow. The axe alone is not enough.\"",
+      cta_cs:"Vyslechnout hajného",cta_en:"Hear the forester out"},
+    hajny_lv3:{npc:"hajny",
+      cs:"Hajný se k tobě po večeři nakloní. „Znám cesty za hory, k lesům, kam sekera ještě nedošla. Až přijde čas hvozd opustit, povedu tě.“",
+      en:"After supper the forester leans towards you. \"I know the paths beyond the hills, to forests the axe has not yet reached. When the time comes to leave this wood, I will lead you.\"",
+      cta_cs:"Vyslechnout hajného",cta_en:"Hear the forester out"},
+    pisar_intro:{npc:"pisar",
+      cs:"Panský písař sedí nad knihami. „Listinu o přesunu hutě nevydává hospodářský úřad, ale patron, a já k ní přikládám pečeť. Splň zakázku pro církev, šlechtu nebo obchod a přijď.“",
+      en:"The manorial clerk sits over his ledgers. \"A charter to move a glasshouse is not issued by the estate office but by a patron, and I add the seal. Fulfil a commission for the Church, the nobility or the trade, then come to me.\"",
+      cta_cs:"Pozdravit písaře",cta_en:"Greet the clerk"},
+    pisar_listina:{npc:"pisar",
+      cs:"Písař listuje v knize. „Tvé zakázky se splnily. Mohu vystavit listinu o přesunu hutě na jméno jednoho patrona. Poplatek je {fee}. Rozmysli si to: patron určí, odkud se bude začínat jinde.“",
+      en:"The clerk leafs through his book. \"Your commissions are fulfilled. I can issue a charter to move the glasshouse in the name of one patron. The fee is {fee}. Choose well: the patron decides where you start anew.\"",
+      cta_cs:"Listina: {patron} ({fee})",cta_en:"Charter: {patron} ({fee})",
+      hint_cs:"Chybí peníze.",hint_en:"Not enough coin."}
+  },
+  ui:{
+    title_cs:"Cesta hutě",title_en:"The glasshouse's road",
+    key1_cs:"Tlak (Klíč 1)",key1_en:"Pressure (Key 1)",
+    key2_cs:"Schopnost (Klíč 2)",key2_en:"Ability (Key 2)"
+  }
+};
 // resource-info.js — pravidla zásob (bubliny na pills, panel „📦 Zásoby“). Data zrcadlí Android content/RESOURCE_INFO.json 1:1.
 // Klasický skript: obyčejná top-level const ve sdíleném globálním scope; logiku čte core/stock.js. Samá data, žádná logika.
 //  per         = spotřeba na jednotku: číslo (na várku) nebo "fuel" / "food" (na kolo, počítá core/stock.js ze stavu hry)
@@ -4980,6 +5048,140 @@ function guideView(){
   const enabled=!s.act||_guideCanAct(s);
   return{id:s.id,text:fill(t[L])||"",anim:t.anim||"talk",ctaLabel:fill(t["cta_"+L]),ctaEnabled:enabled,
     ctaHint:enabled?null:fill(t["hint_"+L]),openTab:t.tab||null};
+}
+// ── Pozdní příběhová linka Části 1: hajný a panský písař (Klíč 2 stěhování hutě; spec part2-estate-spec §12) ──
+//  * jen nová ekonomika (G._econ===2); klasické hry a staré savy tuhle linku nemají
+//  * výběr kroku (storyCurrent) a klíče stěhování (moveKeys) jsou ČISTÉ funkce stavu: žádné RNG, žádné zápisy
+//  * jediný stav: G.story = { hajny:{hired,lv 0–3,since}, pisar:{met}, listina:null|"church"|"noble"|"trade", snooze:{id:monthIndex} };
+//    vzniká líně při první akci, takže hra, která linku nezačne, má bit-přesně stejný stav jako dřív
+//  * akce (storyDo, storySnooze) jsou obyčejné akce hráče; nic odsud nevstupuje do ekonomiky, výroby ani počasí
+//  * prahy a ceny jsou v STORY_NPCS.rules (nekalibrované); stěhování samo, odkup (b) a platba nákladu v téhle dávce nejsou
+const _sMI=()=>(G.season-1)*ROUNDS+G.round;
+const storyOn=()=>typeof STORY_NPCS!=="undefined"&&!!G&&G._econ===2;
+const _sRule=()=>STORY_NPCS.rules;
+function storyRead(){const s=G.story;return(s&&typeof s==="object"&&!Array.isArray(s))?s:{};}
+const _sH=()=>storyRead().hajny||{};
+const _sP=()=>storyRead().pisar||{};
+const _sListina=()=>storyRead().listina||null;
+const _sEg=()=>(G.endgame&&typeof G.endgame==="object")?G.endgame:{};
+const _sDonePatrons=()=>Object.keys(STORY_NPCS.patrons).filter(c=>_sEg()[c]===true);
+const _sSnoozed=id=>{const s=storyRead().snooze;return !!(s&&s[id]===_sMI());};
+
+function storyState(){
+  if(!G.story||typeof G.story!=="object"||Array.isArray(G.story))G.story={hajny:{hired:false,lv:0,since:0},pisar:{met:false},listina:null,snooze:{}};
+  const s=G.story;
+  if(!s.hajny||typeof s.hajny!=="object")s.hajny={hired:false,lv:0,since:0};
+  if(!s.pisar||typeof s.pisar!=="object")s.pisar={met:false};
+  if(!s.snooze||typeof s.snooze!=="object")s.snooze={};
+  if(s.listina===undefined)s.listina=null;
+  return s;
+}
+// Čištění z uloženého / importovaného savu (jen nová ekonomika). undefined = klíč zahodit.
+function storySanitize(raw){
+  if(!raw||typeof raw!=="object"||Array.isArray(raw))return undefined;
+  const int=(v,lo,hi,d)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi?v:d;
+  const h=(raw.hajny&&typeof raw.hajny==="object")?raw.hajny:{};
+  const hired=h.hired===true;
+  const snooze={};
+  if(raw.snooze&&typeof raw.snooze==="object")for(const id of Object.keys(STORY_NPCS.steps))if(Number.isSafeInteger(raw.snooze[id])&&raw.snooze[id]>=0)snooze[id]=raw.snooze[id];
+  return{hajny:{hired,lv:hired?int(h.lv,1,3,1):0,since:int(h.since,0,100000,0)},
+    pisar:{met:!!(raw.pisar&&typeof raw.pisar==="object"&&raw.pisar.met===true)},
+    listina:Object.prototype.hasOwnProperty.call(STORY_NPCS.patrons,raw.listina)?raw.listina:null,snooze};
+}
+
+// ───────── kroky (pořadí = přednost) ─────────
+const STORY_STEP_DEFS=[
+  {id:"hajny_arrive",
+   appears:()=>!_sH().hired&&(G.seasonTier||0)>=_sRule().hajny.appearTier&&G.season>=_sRule().hajny.appearSeason,
+   canAct:()=>G.grose>=_sRule().hajny.hireCost,
+   act:s=>{G.grose-=_sRule().hajny.hireCost;s.hajny={hired:true,lv:1,since:_sMI()};
+     G.log.push(`__EVT__🪓 ${G.lang==="cs"?"Najal jsi hajného.":"You hired a forester."} (-${mny(_sRule().hajny.hireCost)})`);},
+   vars:()=>({cost:mny(_sRule().hajny.hireCost)})},
+  {id:"hajny_lv2",
+   appears:()=>!!_sH().hired&&_sH().lv===1&&_sMI()-(_sH().since||0)>=_sRule().hajny.gapMonths[0],
+   act:s=>{s.hajny.lv=2;s.hajny.since=_sMI();G.log.push(`__EVT__🪓 ${G.lang==="cs"?"Hajný ti ukázal hvozd (znalosti 2/3).":"The forester showed you the wood (knowledge 2/3)."}`);}},
+  {id:"hajny_lv3",
+   appears:()=>!!_sH().hired&&_sH().lv===2&&_sMI()-(_sH().since||0)>=_sRule().hajny.gapMonths[1],
+   act:s=>{s.hajny.lv=3;s.hajny.since=_sMI();G.log.push(`__EVT__🪓 ${G.lang==="cs"?"Hajný zná cesty za hory (znalosti 3/3).":"The forester knows the paths beyond the hills (knowledge 3/3)."}`);}},
+  {id:"pisar_intro",
+   appears:()=>!_sP().met&&(!!_sH().hired||_sDonePatrons().length>0),
+   act:s=>{s.pisar.met=true;G.log.push(`__EVT__🖋️ ${G.lang==="cs"?"Seznámil ses s panským písařem.":"You met the manorial clerk."}`);}},
+  {id:"pisar_listina",
+   appears:()=>!!_sP().met&&_sListina()===null&&_sDonePatrons().length>0,
+   canAct:cat=>_sDonePatrons().includes(cat)&&G.grose>=_sRule().pisar.listinaFee,
+   act:(s,cat)=>{G.grose-=_sRule().pisar.listinaFee;s.listina=cat;
+     const p=STORY_NPCS.patrons[cat];
+     G.log.push(`__EVT__📜 ${G.lang==="cs"?"Písař vystavil listinu o přesunu hutě na jméno patrona":"The clerk issued a charter to move the glasshouse in the name of"}: ${G.lang==="cs"?p.cs:p.en} (-${mny(_sRule().pisar.listinaFee)})`);},
+   vars:()=>({fee:mny(_sRule().pisar.listinaFee)}),
+   choices:()=>_sDonePatrons()}
+];
+const _STORY_BY_ID=Object.fromEntries(STORY_STEP_DEFS.map(d=>[d.id,d]));
+
+// první krok, který platí a dnes není odložený (čistá funkce)
+function storyCurrentDef(){
+  if(!storyOn())return null;
+  for(const d of STORY_STEP_DEFS)if(d.appears()&&!_sSnoozed(d.id))return d;
+  return null;
+}
+function _sFill(t,vars){return String(t||"").replace(/\{(\w+)\}/g,(m,k)=>vars&&vars[k]!==undefined?vars[k]:m);}
+// pohled pro UI: text, tlačítko(a) a jejich stav
+function storyView(){
+  const d=storyCurrentDef();if(!d)return null;
+  const def=STORY_NPCS.steps[d.id],npc=STORY_NPCS.npcs[def.npc],cs=G.lang!=="en";
+  const vars=d.vars?d.vars():{};
+  const tr=(o,k)=>cs?o[k+"_cs"]:o[k+"_en"];
+  const v={id:d.id,npc:def.npc,emoji:npc.emoji,portrait:npc.portrait,role:tr(npc,"role"),name:npc.name,text:_sFill(cs?def.cs:def.en,vars),
+    hint:def.hint_cs?(cs?def.hint_cs:def.hint_en):"",buttons:[]};
+  if(d.choices){
+    for(const cat of d.choices()){
+      const p=STORY_NPCS.patrons[cat];
+      v.buttons.push({arg:cat,label:_sFill(cs?def.cta_cs:def.cta_en,{...vars,patron:cs?p.cs:p.en}),enabled:!d.canAct||d.canAct(cat)});
+    }
+  }else{
+    v.buttons.push({arg:null,label:_sFill(cs?def.cta_cs:def.cta_en,vars),enabled:!d.canAct||d.canAct()});
+  }
+  return v;
+}
+function storyDo(id,arg){
+  const d=_STORY_BY_ID[id];
+  if(!d||!storyOn()||!d.appears())return;
+  if(d.choices&&!d.choices().includes(arg))return;
+  if(d.canAct&&!d.canAct(arg))return;   // UI gate
+  const s=storyState();d.act(s,arg);delete s.snooze[id];
+  Fx.render();
+}
+function storySnooze(id){
+  if(!_STORY_BY_ID[id]||!storyOn())return;
+  storyState().snooze[id]=_sMI();Fx.render();
+}
+
+// ───────── klíče stěhování (čistý pohled; stěhování samo v téhle dávce není) ─────────
+// Klíč 1 (tlak): stojící les ≤ ratio × forestMax ve `streak` po sobě jdoucích meziobdobích (forest2.hist = les po zimním přírůstku),
+//   nebo strop `cap` parcel a nouzové dřevo ≥ `emergBuys`× v této sezóně (záznam woodBought u Weisse).
+// Klíč 2 (schopnost): hajný se znalostmi 3 + listina o přesunu od patrona.
+function moveKeys(){
+  if(!storyOn())return null;
+  const R=_sRule().move,max=G.forestMax||INIT_FOREST;
+  const hist=(G.forest2&&Array.isArray(G.forest2.hist))?G.forest2.hist:[];
+  const tail=hist.slice(-R.streak);
+  let streak=0;for(let i=hist.length-1;i>=0&&hist[i]<=max*R.ratio;i--)streak++;
+  const lowOk=tail.length>=R.streak&&tail.every(x=>x<=max*R.ratio);
+  const log=(G.partners&&G.partners.weiss&&Array.isArray(G.partners.weiss.log))?G.partners.weiss.log:[];
+  const emerg=log.filter(e=>e&&e.ev==="woodBought"&&e.s===G.season).length;
+  const capOk=max>=R.cap&&emerg>=R.emergBuys;
+  const key1=lowOk||capOk;
+  const H=_sH(),lv=H.hired?(H.lv|0):0,listina=_sListina();
+  const key2=lv>=3&&listina!==null;
+  const cost=[Math.round(R.buyoutA*R.costShare[0]),Math.round(R.buyoutA*R.costShare[1])];   // jen odhad (nekalibrováno), nikde se neplatí
+  return{key1:{ok:key1,standing:G.forest|0,max,ratio:max>0?(G.forest|0)/max:0,streak,streakNeed:R.streak,emerg,emergNeed:R.emergBuys,capOk,lowOk},
+    key2:{ok:key2,lv,lvNeed:3,listina,cost},
+    state:key1&&key2?"ready":key1?"crisis":key2?"optional":"none"};   // crisis = tlak bez Klíče 2; optional = Klíč 2 bez tlaku
+}
+// Linka je v UI vidět, jakmile začala (hajný se ohlásil nebo je písař / listina)
+function storyVisible(){
+  if(!storyOn())return false;
+  const s=storyRead();
+  return !!(s.hajny&&s.hajny.hired)||!!(s.pisar&&s.pisar.met)||s.listina!=null||STORY_STEP_DEFS[0].appears();
 }
 // ── Stav zásob: JEDEN výpočet pro pills (značka), bublinu i panel „📦 Zásoby“ na Přehledu. ──
 // Stejná pravidla jako Android view/PresentStock.kt (stockCalc, resourceInfoView, stockPanel). Jen zobrazení:
@@ -7558,8 +7760,10 @@ function validateGameSave(saved){
     const av=merged.adv;
     merged.adv=(av&&typeof av==="object"&&Number.isSafeInteger(av.season)&&av.season>=0&&(av.id===null||typeof av.id==="string"))?{season:av.season,id:av.id,taken:av.taken===true}:undefined;
     if(merged.adv===undefined)delete merged.adv;
+    // Příběhová linka (hajný, písař): volitelný klíč, vzniká až při první akci; špatný tvar = bez linky
+    if(merged.story!==undefined){const st=storySanitize(merged.story);if(st)merged.story=st;else delete merged.story;}
     if(Array.isArray(merged.contracts))merged.contracts=merged.contracts.filter(c=>!(c&&c.adv)||(typeof c.adv==="object"&&Number.isFinite(c.adv.paid)&&c.adv.paid>=0&&Number.isFinite(c.reward)&&c.reward>=c.adv.paid));
-  }else{if(merged._econ!==undefined)delete merged._econ;delete merged.pieceAcc;delete merged.leaseSeasons;delete merged.adv;delete merged.wSeed;delete merged.fate;delete merged.fall;}
+  }else{if(merged._econ!==undefined)delete merged._econ;delete merged.pieceAcc;delete merged.leaseSeasons;delete merged.adv;delete merged.wSeed;delete merged.fate;delete merged.fall;delete merged.story;}
   if(!merged.partners||typeof merged.partners!=="object"||Array.isArray(merged.partners))merged.partners=partnersInit();
   migrateDebtModel(merged,src._dm);
   return merged;
@@ -10381,6 +10585,65 @@ function guideCard(){
   return h("div",{class:"fj-guide-card sec","data-guide-step":v.id,style:{display:"flex",gap:"10px",alignItems:"flex-start",
     borderLeft:"3px solid #c9952b",background:"rgba(201,149,43,.08)",marginBottom:"8px"}},portrait,body);
 }
+// story-card.js — pozdní příběhová linka (hajný, písař): karta s replikou na Přehledu a panel „Cesta hutě“ v Huť › Vztahy.
+// Jen zobrazuje; kroky a klíče stěhování počítá core/story.js (čisté funkce), akce jsou storyDo / storySnooze.
+function storyCardNode(){
+  const v=storyView();if(!v)return null;
+  const cs=G.lang!=="en";
+  const portrait=h("span",{style:{width:"44px",height:"54px",flexShrink:"0",display:"flex",alignItems:"center",justifyContent:"center",fontSize:"24px",
+    background:"rgba(42,26,10,.08)",borderRadius:"4px",overflow:"hidden"}},v.emoji);
+  if(v.portrait){
+    const img=h("img",{src:"img/"+v.portrait,alt:"",width:"44",height:"54",loading:"lazy",style:{objectFit:"cover",objectPosition:"center 30%",display:"block"}});
+    img.addEventListener("load",()=>{portrait.textContent="";portrait.append(img);},{once:true});
+  }
+  const actions=h("div",{style:{display:"flex",gap:"6px",flexWrap:"wrap",alignItems:"center",marginTop:"6px"}});
+  v.buttons.forEach(b=>{
+    if(b.enabled)actions.append(h("button",{class:"btn btn-s btn-p","data-story-do":v.id,onClick:()=>storyDo(v.id,b.arg)},b.label));
+    else actions.append(h("button",{class:"btn btn-s","data-story-do":v.id,disabled:true,style:{opacity:.5,cursor:"not-allowed"}},b.label));
+  });
+  actions.append(h("button",{class:"btn btn-s",style:{fontSize:"10px"},onClick:()=>storySnooze(v.id)},cs?"Později":"Later"));
+  const body=h("div",{style:{flex:"1",minWidth:"0"}},
+    h("div",{style:{fontSize:"11px",fontWeight:"700",color:"#8b5e34",marginBottom:"2px"}},v.role+(v.name?" "+v.name:"")),
+    h("div",{style:{fontSize:"12px",lineHeight:"1.5",color:"#3a2a14"}},v.text));
+  if(v.hint&&v.buttons.every(b=>!b.enabled))body.append(h("div",{style:{fontSize:"10px",color:"#a03020",fontStyle:"italic",marginTop:"4px"}},v.hint));
+  body.append(actions);
+  return h("div",{class:"fj-story-card sec","data-story-step":v.id,style:{display:"flex",gap:"10px",alignItems:"flex-start",
+    borderLeft:"3px solid #5a7a3a",background:"rgba(90,122,58,.08)",marginBottom:"8px"}},portrait,body);
+}
+// Panel „Cesta hutě“: Klíč 1 (tlak) a Klíč 2 (hajný + listina) jedním řádkem každý, postavy hajný a písař. Jen když linka začala.
+function storyRelPanel(){
+  if(!storyVisible())return null;
+  const mk=moveKeys();if(!mk)return null;
+  const cs=G.lang!=="en",U=STORY_NPCS.ui,tr=(o,k)=>cs?o[k+"_cs"]:o[k+"_en"];
+  const tick=ok=>ok?"✅":"▫️";
+  const panel=h("div",{class:"fj-story-panel","data-story-panel":"1",style:{borderTop:"1px solid rgba(42,26,10,.12)",paddingTop:"10px",marginTop:"10px"}});
+  panel.append(h("div",{style:{fontSize:"11px",fontWeight:"600",color:"#8b5e34",marginBottom:"8px"}},"🧭 "+tr(U,"title")));
+  const k1=mk.key1;
+  const k1txt=cs
+    ?`Les stojí ${k1.standing}/${k1.max} (${Math.round(k1.ratio*100)} %). Tlak nastává, když je ho ≤ ${Math.round(_sRule().move.ratio*100)} % ve ${k1.streakNeed} meziobdobích po sobě (teď ${Math.min(k1.streak,k1.streakNeed)}/${k1.streakNeed}).`
+    :`The wood stands at ${k1.standing}/${k1.max} (${Math.round(k1.ratio*100)}%). Pressure comes when it is ≤ ${Math.round(_sRule().move.ratio*100)}% in ${k1.streakNeed} consecutive interseasons (now ${Math.min(k1.streak,k1.streakNeed)}/${k1.streakNeed}).`;
+  const k2=mk.key2,pat=k2.listina?STORY_NPCS.patrons[k2.listina]:null;
+  const k2txt=cs
+    ?`Hajný: znalosti ${k2.lv}/${k2.lvNeed}. Listina o přesunu: ${pat?pat.emoji+" "+pat.cs:"zatím není"}.`
+    :`Forester: knowledge ${k2.lv}/${k2.lvNeed}. Charter to move: ${pat?pat.emoji+" "+pat.en:"not yet"}.`;
+  const row=(label,ok,txt)=>h("div",{style:{fontSize:"10px",color:"#3a2a14",lineHeight:"1.45",padding:"2px 0"}},
+    h("strong",{style:{color:"#8b5e34"}},tick(ok)+" "+label+": "),txt);
+  panel.append(row(tr(U,"key1"),k1.ok,k1txt),row(tr(U,"key2"),k2.ok,k2txt));
+  const stTxt={ready:cs?"Podmínky pro přesun hutě jsou splněny. Stěhování se otevře později.":"The conditions to move the glasshouse are met. Moving will open later.",
+    crisis:cs?"Dřevo dochází a k přesunu chybí schopnost: najmi hajného a získej listinu.":"Wood is running out and you lack the ability to move: hire the forester and obtain a charter.",
+    optional:cs?"Schopnost k přesunu máš, tlak na dřevo zatím ne.":"You have the ability to move, but the wood is not under pressure yet.",none:""}[mk.state];
+  if(stTxt)panel.append(h("div",{style:{fontSize:"10px",fontStyle:"italic",color:"#3a2a14",marginTop:"3px"}},stTxt));
+  const npcs=h("div",{style:{fontSize:"10px",color:"#3a2a14",marginTop:"6px",lineHeight:"1.4"}});
+  ["hajny","pisar"].forEach(id=>{
+    const n=STORY_NPCS.npcs[id],S=storyRead();
+    const known=id==="hajny"?!!(S.hajny&&S.hajny.hired):!!(S.pisar&&S.pisar.met);
+    if(!known)return;
+    npcs.append(h("div",{style:{padding:"1px 0"}},`${n.emoji} ${tr(n,"role")}${n.name?" "+n.name:""}: `+
+      (id==="hajny"?(cs?n.lv_cs:n.lv_en)[Math.min(3,S.hajny.lv|0)]:tr(n,"bio"))));
+  });
+  if(npcs.childNodes.length)panel.append(npcs);
+  return panel;
+}
 // stock-ui.js — pills s bublinou zásob a panel „📦 Zásoby“ na Přehledu (výpočet je v core/stock.js, tady jen kreslení).
 // Pill: klik otevře bublinu (stav, rada, odkud se bere, k čemu slouží, nabídka Weisse, tlačítko do Skladu) — místo dřívějšího prostého tooltipu.
 // Zdroj bez pravidel v RESOURCE_INFO → stockPill se vrátí ke starému pillTip (žádný pád, jen starý tooltip).
@@ -12976,6 +13239,7 @@ function renderTabAccounts(ctx){
   relPanel.append(h("div",{style:{fontSize:"11px",fontWeight:"600",color:"#8b5e34",marginBottom:"8px"}},
     "🤝 "+(L==="cs"?"Vztahy s obchodními partnery":"Trade partner relations")));
   partnerIds().forEach(id=>relPanel.append(partnerCard(id)));
+  {const sp=storyRelPanel();if(sp)relPanel.append(sp);}
   if(subOn("accounts","relations"))hutSec.append(relPanel);
   if(subOn("accounts","fame"))renderSeasonUpgrades(hutSec);
   content.append(hutSec);
@@ -14554,6 +14818,7 @@ function renderTabOverview(ctx){
   topCols.append(rightOverview);
 
   {const gc=guideCard();if(gc)content.append(gc);}
+  {const sc=storyCardNode();if(sc)content.append(sc);}
   {const sp=stockPanelEl();if(sp)content.append(sp);}
   content.append(topCols);
 

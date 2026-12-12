@@ -111,8 +111,10 @@ function validateGameSave(saved){
     const av=merged.adv;
     merged.adv=(av&&typeof av==="object"&&Number.isSafeInteger(av.season)&&av.season>=0&&(av.id===null||typeof av.id==="string"))?{season:av.season,id:av.id,taken:av.taken===true}:undefined;
     if(merged.adv===undefined)delete merged.adv;
+    // Příběhová linka (hajný, písař): volitelný klíč, vzniká až při první akci; špatný tvar = bez linky
+    if(merged.story!==undefined){const st=storySanitize(merged.story);if(st)merged.story=st;else delete merged.story;}
     if(Array.isArray(merged.contracts))merged.contracts=merged.contracts.filter(c=>!(c&&c.adv)||(typeof c.adv==="object"&&Number.isFinite(c.adv.paid)&&c.adv.paid>=0&&Number.isFinite(c.reward)&&c.reward>=c.adv.paid));
-  }else{if(merged._econ!==undefined)delete merged._econ;delete merged.pieceAcc;delete merged.leaseSeasons;delete merged.adv;delete merged.wSeed;delete merged.fate;delete merged.fall;}
+  }else{if(merged._econ!==undefined)delete merged._econ;delete merged.pieceAcc;delete merged.leaseSeasons;delete merged.adv;delete merged.wSeed;delete merged.fate;delete merged.fall;delete merged.story;}
   if(!merged.partners||typeof merged.partners!=="object"||Array.isArray(merged.partners))merged.partners=partnersInit();
   migrateDebtModel(merged,src._dm);
   return merged;

@@ -39,6 +39,7 @@ const JS_MAIN = [
   'src/data/achievements-wiki.js',
   'src/data/partners.js',
   'src/data/guide.js',
+  'src/data/story-npcs.js',
   'src/data/resource-info.js',
 
   // Game logic — headless (runs in Node for the golden/extract tests); no DOM, no sound, talks to the UI only through Fx
@@ -52,6 +53,7 @@ const JS_MAIN = [
   'src/core/state.js',
   'src/core/partners.js',
   'src/core/guide.js',
+  'src/core/story.js',
   'src/core/stock.js',
   'src/core/task-block.js',
   'src/core/forest.js',
@@ -78,6 +80,7 @@ const JS_MAIN = [
   'src/ui/contract-cards.js',
   'src/ui/partner-card.js',
   'src/ui/guide-card.js',
+  'src/ui/story-card.js',
   'src/ui/stock-ui.js',
   'src/ui/weather-card.js',
   'src/ui/fate-card.js',

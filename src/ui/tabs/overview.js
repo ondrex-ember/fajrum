@@ -176,6 +176,7 @@ function renderTabOverview(ctx){
   topCols.append(rightOverview);
 
   {const gc=guideCard();if(gc)content.append(gc);}
+  {const sc=storyCardNode();if(sc)content.append(sc);}
   {const sp=stockPanelEl();if(sp)content.append(sp);}
   content.append(topCols);
 
