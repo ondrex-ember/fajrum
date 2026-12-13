@@ -1,6 +1,10 @@
 // tabs.js — tab bar, audio sync and the content container.
 // Moved verbatim out of renderOriginal() (ui/render-original.js); locals shared with it arrive through `ctx`.
 
+// Animace vstupu (tab-enter) se přehraje jen při skutečné změně hlavní záložky nebo prvním vykreslení.
+// Každé další překreslení (akce, přepnutí podzáložky) vytváří nový .content, takže by se obsah pokaždé znovu prolnul.
+let _tabShown=null;
+
 function renderTabsAndContent(ctx){
   const {L,p}=ctx;
   // Pec HUD + bars: na desktopu jdou do pravého sloupce overview
@@ -39,6 +43,8 @@ function renderTabsAndContent(ctx){
   GlassHutMusic.setMasterVolume(p.audio.masterVolume??0.8);
   GlassHutMusic.setMuted(!!_muteAll);
 
-  const content=h("div",{class:"content tab-enter"});
+  const tabChanged=_tabShown!==p.tab;
+  _tabShown=p.tab;
+  const content=h("div",{class:"content"+(tabChanged?" tab-enter":"")});
   return {content,tabBar};
 }
