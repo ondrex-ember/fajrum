@@ -101,11 +101,13 @@ const JS_MAIN = [
   'src/ui/modals/help.js',
   'src/ui/modals/loyalty.js',
   'src/ui/modals/retention.js',
+  'src/ui/modals/departure.js',
   'src/ui/modals/strike.js',
   'src/ui/modals/welcome.js',
 
   // UI: frame around the tabs (header, round bar, resources, season panel, tab bar)
   'src/ui/chrome/header.js',
+  'src/ui/chrome/leave-risk.js',
   'src/ui/chrome/resource-bar.js',
   'src/ui/chrome/round-bar.js',
   'src/ui/chrome/season-panel.js',

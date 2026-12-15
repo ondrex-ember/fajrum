@@ -402,8 +402,11 @@ function renderTabParta(ctx){
           mentorSection.append(
             h("div",{style:{fontSize:"10px",fontWeight:"700",color:"#8b5e34",marginBottom:"3px"}},"📖 "+
               (L==="cs"?"Mentorství:":"Mentorship:")),
-            h("div",{style:{fontSize:"10px",color:"#5a3a1a"}},
-              `${mentorW?.name||mentorNPC?.name||w.mentorId} ${L==="cs"?"— XP +15% za každé kolo":"— XP +15% per round"}`)
+            mentorW
+              ?h("div",{style:{fontSize:"10px",color:"#5a3a1a"}},
+                `${mentorW.name} ${L==="cs"?"— XP +15% za každé kolo":"— XP +15% per round"}`)
+              :h("div",{style:{fontSize:"10px",color:"#5a3a1a",fontStyle:"italic"}},
+                `${mentorNPC?.name||w.mentorId} ${L==="cs"?"— už v huti není, bonus +15% XP neplatí":"— no longer at the foundry, the +15% XP bonus does not apply"}`)
           );
         } else {
           const mentorRounds=w.mentorRounds||0;

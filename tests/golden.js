@@ -7,7 +7,7 @@ const fs = require('fs');
 const { load } = require('./lib/engine.js');
 
 // Keys excluded from comparison (UI-only / derived / Android-only records). Same list as Android GoldenReplay.SKIP_KEYS.
-const SKIP_KEYS = new Set(['tab', 'help', 'showUpgrade', '_partaDetail', '_partaSubtab', '_sub', 'audio', 'firstVisit',
+const SKIP_KEYS = new Set(['tab', 'help', 'showUpgrade', '_partaDetail', '_partaSubtab', '_departNotices', '_sub', 'audio', 'firstVisit',
   'log', '_loyaltyModalPending', 'lang', 'guide', 'partners', 'forest2', '_cur']);
 const CHECKPOINT_EVERY = 5;
 

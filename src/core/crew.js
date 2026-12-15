@@ -89,3 +89,42 @@ function getProfLabel(w, lang){
   if(w.subtitle_en&&lang==="en") return w.subtitle_en;
   return (lang==="cs"?PROF_CS:PROF_EN)[w.prof]||w.prof;
 }
+
+// ── Pravidlo odchodu (sdílí processRound i UI; žádné RNG) ──
+// Šance, že dělník v tomto měsíci odejde, pro dané hodnoty. Houževnatí (Kunc, Máňa) odejdou jen při úplném zanedbání.
+function leaveChanceFor(w,v){
+  const houz=!!(w.traits&&w.traits.includes("houzevatny"));
+  if(houz)return(v.loyalty<=0&&(v.unpaid>=800||v.health<35||v.mor<=10)?(w.npcId==="npc_kunc"?0.45:0.6):0);
+  return v.loyalty<20?0.35:v.loyalty<35?0.12:0;
+}
+// Odhad rizika odchodu pro UI (příští měsíc) z aktuálního stavu: stejné pravidlo, loajalita posunutá o morálku a dluh jako v processRound.
+// level: "none" | "watch" (uvažuje o odchodu) | "acute" (hrozí odchod už příští měsíc); chance: odhad 0–1; reasons: [{k,v}]
+function workerLeaveRisk(w,p){
+  p=p||G;
+  const mor=p.morale, unpaid=w.unpaidDebt||0, health=w.health==null?100:w.health;
+  const protectedByContract=!!(w.contract&&(w.contract.roundsLeft||0)>1);
+  let loy=Math.max(0,Math.min(100,(w.loyalty||75)+(mor>60?1:mor>40?0:-1)));
+  if(unpaid>0){
+    const pen=Math.min(20,Math.ceil(inZl(unpaid)/2)*4);
+    loy=Math.max(0,loy-pen);
+    if(w.traits&&w.traits.includes("lakomec"))loy=Math.max(0,loy-Math.ceil(pen*0.5));
+  }
+  const chance=protectedByContract?0:leaveChanceFor(w,{loyalty:loy,unpaid,health,mor});
+  const watch=!protectedByContract&&(w.loyalty||0)<40;
+  const level=chance>=0.3?"acute":(chance>0||watch)?"watch":"none";
+  const reasons=[];
+  if(level!=="none"){
+    reasons.push({k:"loyalty",v:Math.round(w.loyalty||0)});
+    if(unpaid>0)reasons.push({k:"debt",v:unpaid});
+    if(health<50)reasons.push({k:"health",v:Math.round(health)});
+    if(mor<=40)reasons.push({k:"morale",v:Math.round(mor)});
+    if(!((p.res&&p.res.food)>0))reasons.push({k:"food",v:0});
+  }
+  return{level,chance,reasons,protectedByContract};
+}
+// dělníci s rizikem odchodu (akutní první)
+function leaveRiskList(p){
+  p=p||G;
+  return(p.workers||[]).map(w=>({w,risk:workerLeaveRisk(w,p)})).filter(x=>x.risk.level!=="none")
+    .sort((a,b)=>(b.risk.level==="acute")-(a.risk.level==="acute")||b.risk.chance-a.risk.chance);
+}

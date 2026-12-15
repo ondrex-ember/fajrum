@@ -1021,13 +1021,8 @@ function processRound(){
     const newSeasonsInFoundry=(w.seasonsInFoundry||0);
 
     // Odchod při nízké loajalitě — BLOKOVÁNO pokud má kontrakt
-    const isHouzevatny=w.traits?.includes("houzevatny");
-    const isKunc=w.npcId==="npc_kunc";
     // Houževnatí dělníci (Kunc, Máňa) mají pevnou věrnost huti, ale při totálním zanedbání (loyalty <= 0 a hlad/dluhy) nakonec také odejdou
-    const leaveThreshold=isHouzevatny?0:20;
-    const leaveChance=isHouzevatny
-      ?(newLoyalty<=0&&(newUnpaid>=800||newHealth<35||mor<=10)?(isKunc?0.45:0.6):0)
-      :(newLoyalty<leaveThreshold?0.35:newLoyalty<35?0.12:0);
+    const leaveChance=leaveChanceFor(w,{loyalty:newLoyalty,unpaid:newUnpaid,health:newHealth,mor});   // core/crew.js (sdílí UI)
     // At-risk warning: loajalita klesla pod 40 → přidat do retention queue (nezávisle na willLeave)
     if(newLoyalty<40&&!contractActive&&!(G._retentionPending||[]).includes(w.id)){
       if(!G._retentionPending) G._retentionPending=[];
@@ -1147,6 +1142,14 @@ function processRound(){
         reason=L==="cs"?"odešel — nálada v huti byla příliš nízká.":"left — morale was too low.";
       }
       log.push(`__EVT__👋 ${w.name} ${reason}`);
+      {   // oznámení pro UI (modal odchodu): jen zobrazení, do výpočtu nezasahuje a nepoužívá RNG
+        if(!Array.isArray(p._departNotices))p._departNotices=[];
+        p._departNotices.push({id:w.id,npcId:w.npcId||null,name:w.name,prof:w.prof,lv:w.lv,portrait:w.portrait||null,task:w.task||null,
+          reason:w.npcId==="npc_kunc"?"kunc":w.traits?.includes("houzevatny")?"stubborn":newUnpaid>0?"debt":"mood",
+          owed:newUnpaid>0?newUnpaid:0,season:p.season,round:round+1,
+          pupils:p.workers.filter(x=>x.id!==w.id&&w.npcId&&x.mentorId===w.npcId).map(x=>x.name),
+          lastTeacher:!!w.traits?.includes("ucitel")&&!p.workers.some(x=>x.id!==w.id&&x.traits?.includes("ucitel")&&x.task!=="idle")});
+      }
       if(newUnpaid>0){   // dluh neodchází s dělníkem: zapíše se do knihy pohledávek bývalých zaměstnanců
         newClaims.push({id:"c"+p.season+"_"+(round+1)+"_"+w.id,name:w.name,npcId:w.npcId||null,amount:newUnpaid,season:p.season,round:round+1,reason:"left"});
         log.push(`__ECO__📒 ${L==="cs"?`Pohledávka bývalého dělníka ${w.name}: ${mny(newUnpaid)} zapsána v knize dluhů`:`Claim of former worker ${w.name}: ${mny(newUnpaid)} recorded in the ledger`}`);

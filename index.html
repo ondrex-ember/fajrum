@@ -4433,6 +4433,45 @@ function getProfLabel(w, lang){
   if(w.subtitle_en&&lang==="en") return w.subtitle_en;
   return (lang==="cs"?PROF_CS:PROF_EN)[w.prof]||w.prof;
 }
+
+// ── Pravidlo odchodu (sdílí processRound i UI; žádné RNG) ──
+// Šance, že dělník v tomto měsíci odejde, pro dané hodnoty. Houževnatí (Kunc, Máňa) odejdou jen při úplném zanedbání.
+function leaveChanceFor(w,v){
+  const houz=!!(w.traits&&w.traits.includes("houzevatny"));
+  if(houz)return(v.loyalty<=0&&(v.unpaid>=800||v.health<35||v.mor<=10)?(w.npcId==="npc_kunc"?0.45:0.6):0);
+  return v.loyalty<20?0.35:v.loyalty<35?0.12:0;
+}
+// Odhad rizika odchodu pro UI (příští měsíc) z aktuálního stavu: stejné pravidlo, loajalita posunutá o morálku a dluh jako v processRound.
+// level: "none" | "watch" (uvažuje o odchodu) | "acute" (hrozí odchod už příští měsíc); chance: odhad 0–1; reasons: [{k,v}]
+function workerLeaveRisk(w,p){
+  p=p||G;
+  const mor=p.morale, unpaid=w.unpaidDebt||0, health=w.health==null?100:w.health;
+  const protectedByContract=!!(w.contract&&(w.contract.roundsLeft||0)>1);
+  let loy=Math.max(0,Math.min(100,(w.loyalty||75)+(mor>60?1:mor>40?0:-1)));
+  if(unpaid>0){
+    const pen=Math.min(20,Math.ceil(inZl(unpaid)/2)*4);
+    loy=Math.max(0,loy-pen);
+    if(w.traits&&w.traits.includes("lakomec"))loy=Math.max(0,loy-Math.ceil(pen*0.5));
+  }
+  const chance=protectedByContract?0:leaveChanceFor(w,{loyalty:loy,unpaid,health,mor});
+  const watch=!protectedByContract&&(w.loyalty||0)<40;
+  const level=chance>=0.3?"acute":(chance>0||watch)?"watch":"none";
+  const reasons=[];
+  if(level!=="none"){
+    reasons.push({k:"loyalty",v:Math.round(w.loyalty||0)});
+    if(unpaid>0)reasons.push({k:"debt",v:unpaid});
+    if(health<50)reasons.push({k:"health",v:Math.round(health)});
+    if(mor<=40)reasons.push({k:"morale",v:Math.round(mor)});
+    if(!((p.res&&p.res.food)>0))reasons.push({k:"food",v:0});
+  }
+  return{level,chance,reasons,protectedByContract};
+}
+// dělníci s rizikem odchodu (akutní první)
+function leaveRiskList(p){
+  p=p||G;
+  return(p.workers||[]).map(w=>({w,risk:workerLeaveRisk(w,p)})).filter(x=>x.risk.level!=="none")
+    .sort((a,b)=>(b.risk.level==="acute")-(a.risk.level==="acute")||b.risk.chance-a.risk.chance);
+}
 // Craft foukaného výrobku — inputColor = konkrétní surovina/barva z it.inputs[]
 function craftBlown(itemKey, inputColor){
   const it=BLOWN_ITEMS[itemKey];
@@ -5003,12 +5042,17 @@ function guideState(){
   return G.guide;
 }
 const guideOn=()=>!!(G.guide&&G.guide.on===true);
+// Průvodce je Kunc: radí, jen dokud je v huti. Po jeho odchodu mlčí (stav průvodce zůstává) a po návratu naváže.
+const guideKuncHere=()=>_gWs().some(w=>w.npcId==="npc_kunc");
+// průvodce je zapnutý, ale Kunc není v partě → karta ukáže jen krátké oznámení
+const guideAway=()=>guideOn()&&G.phase==="playing"&&!guideKuncHere();
 // nová hra: Easy zapnuto, Normal vypnuto (nabízí se v úvodním modálu)
 function guideInitForDifficulty(diff){G.guide={on:diff==="easy",done:[],snooze:{}};}
 
 // Krok, který se má teď ukázat, nebo null. Čistá funkce stavu. Krok, jehož tlačítko nejde použít, se ukáže jen když není žádný jiný.
 function guideCurrentStep(){
   if(!guideOn())return null;
+  if(!guideKuncHere())return null;
   if(G.phase!=="playing")return null;
   const done=G.guide.done||[], snooze=G.guide.snooze||{}, now=_gMonthIndex();
   let blocked=null, lesson=null;
@@ -5032,7 +5076,7 @@ function guideSnooze(id){if(!_GUIDE_BY_ID[id])return;guideState().snooze[id]=_gM
 // tlačítko CTA (nebo „Rozumím" u informačního kroku). Jednorázové kroky zůstanou hotové; krok bez akce, který se může vracet, se jen skryje pro tento měsíc.
 function guideDo(id){
   const s=_GUIDE_BY_ID[id];if(!s)return;
-  if(!guideOn())return;
+  if(!guideOn()||!guideKuncHere())return;
   if(s.act&&_guideCanAct(s))s.act();
   if(s.oneShot){const d=guideState().done;if(!d.includes(id))d.push(id);}
   else if(!s.act)guideState().snooze[id]=_gMonthIndex();
@@ -6703,13 +6747,8 @@ function processRound(){
     const newSeasonsInFoundry=(w.seasonsInFoundry||0);
 
     // Odchod při nízké loajalitě — BLOKOVÁNO pokud má kontrakt
-    const isHouzevatny=w.traits?.includes("houzevatny");
-    const isKunc=w.npcId==="npc_kunc";
     // Houževnatí dělníci (Kunc, Máňa) mají pevnou věrnost huti, ale při totálním zanedbání (loyalty <= 0 a hlad/dluhy) nakonec také odejdou
-    const leaveThreshold=isHouzevatny?0:20;
-    const leaveChance=isHouzevatny
-      ?(newLoyalty<=0&&(newUnpaid>=800||newHealth<35||mor<=10)?(isKunc?0.45:0.6):0)
-      :(newLoyalty<leaveThreshold?0.35:newLoyalty<35?0.12:0);
+    const leaveChance=leaveChanceFor(w,{loyalty:newLoyalty,unpaid:newUnpaid,health:newHealth,mor});   // core/crew.js (sdílí UI)
     // At-risk warning: loajalita klesla pod 40 → přidat do retention queue (nezávisle na willLeave)
     if(newLoyalty<40&&!contractActive&&!(G._retentionPending||[]).includes(w.id)){
       if(!G._retentionPending) G._retentionPending=[];
@@ -6829,6 +6868,14 @@ function processRound(){
         reason=L==="cs"?"odešel — nálada v huti byla příliš nízká.":"left — morale was too low.";
       }
       log.push(`__EVT__👋 ${w.name} ${reason}`);
+      {   // oznámení pro UI (modal odchodu): jen zobrazení, do výpočtu nezasahuje a nepoužívá RNG
+        if(!Array.isArray(p._departNotices))p._departNotices=[];
+        p._departNotices.push({id:w.id,npcId:w.npcId||null,name:w.name,prof:w.prof,lv:w.lv,portrait:w.portrait||null,task:w.task||null,
+          reason:w.npcId==="npc_kunc"?"kunc":w.traits?.includes("houzevatny")?"stubborn":newUnpaid>0?"debt":"mood",
+          owed:newUnpaid>0?newUnpaid:0,season:p.season,round:round+1,
+          pupils:p.workers.filter(x=>x.id!==w.id&&w.npcId&&x.mentorId===w.npcId).map(x=>x.name),
+          lastTeacher:!!w.traits?.includes("ucitel")&&!p.workers.some(x=>x.id!==w.id&&x.traits?.includes("ucitel")&&x.task!=="idle")});
+      }
       if(newUnpaid>0){   // dluh neodchází s dělníkem: zapíše se do knihy pohledávek bývalých zaměstnanců
         newClaims.push({id:"c"+p.season+"_"+(round+1)+"_"+w.id,name:w.name,npcId:w.npcId||null,amount:newUnpaid,season:p.season,round:round+1,reason:"left"});
         log.push(`__ECO__📒 ${L==="cs"?`Pohledávka bývalého dělníka ${w.name}: ${mny(newUnpaid)} zapsána v knize dluhů`:`Claim of former worker ${w.name}: ${mny(newUnpaid)} recorded in the ledger`}`);
@@ -8193,6 +8240,12 @@ function retentionPromise(wId){
 }
 function retentionIgnore(wId){
   G._retentionPending=(G._retentionPending||[]).filter(id=>id!==wId);
+  Fx.render();
+}
+// departure modal (a worker has left): the queue G._departNotices is UI-only state, nothing in the rules reads it
+function departureAck(openCrew){
+  if(Array.isArray(G._departNotices))G._departNotices.shift();
+  if(openCrew)G.tab="parta";
   Fx.render();
 }
 function dropStaleRetention(wId){G._retentionPending=(G._retentionPending||[]).filter(id=>id!==wId);}   // render-time clean-up when the worker is gone
@@ -10561,8 +10614,18 @@ function partnerCard(id){
 // Karta průvodce Kunce nahoře na Přehledu: portrét, bublina s radou, tlačítko akce, „Později", „Vypnout průvodce".
 // Jen zobrazuje; výběr kroku dělá core/guide.js (čistá funkce stavu), akce jsou obyčejné akce hry.
 function guideCard(){
-  const v=guideView();if(!v)return null;
+  const v=guideView();
   const cs=G.lang!=="en";
+  if(!v&&guideAway()){   // Kunc odešel: žádné rady, jen jedna řádka (návrat ho obnoví)
+    return h("div",{class:"fj-guide-card fj-guide-away sec","data-guide-away":"1",style:{display:"flex",gap:"8px",alignItems:"center",flexWrap:"wrap",
+      borderLeft:"3px solid #8b5e34",background:"rgba(42,26,10,.06)",marginBottom:"8px",fontSize:"11px",color:"#3a2a14"}},
+      h("span",{style:{fontSize:"18px"}},"🧔"),
+      h("span",{style:{flex:"1",minWidth:"0",lineHeight:"1.5"}},cs
+        ?"Mistr Kunc už v huti není, takže ti neporadí. Rady se vrátí, až se vrátí on."
+        :"Master Kunc is no longer at the foundry, so he cannot advise you. The advice returns when he does."),
+      h("button",{class:"btn btn-s",style:{fontSize:"10px"},onClick:()=>setGuide(false)},cs?"Vypnout průvodce":"Turn off guide"));
+  }
+  if(!v)return null;
   const portrait=h("span",{class:"fj-guide-portrait","data-anim":v.anim,style:{width:"44px",height:"54px",flexShrink:"0",display:"flex",alignItems:"center",justifyContent:"center",
     fontSize:"24px",background:"rgba(42,26,10,.08)",borderRadius:"4px",overflow:"hidden"}},"🧔");
   const img=h("img",{src:"img/workers/kunc.jpg",alt:"",width:"44",height:"54",loading:"lazy",style:{objectFit:"cover",objectPosition:"center 30%",display:"block"}});
@@ -12126,7 +12189,7 @@ function renderLoyaltyModal(ctx,debtedWorkers){
 // retention.js — retention modal (a worker considers leaving).
 // Moved verbatim out of renderOriginal() (ui/render-original.js); locals shared with it arrive through `ctx`.
 
-function renderRetentionModal(ctx,wId,rw){
+function renderRetentionModal(ctx,wId,rw,risk){
   const {L,p}=ctx;
   const modal=h("div",{class:"modal-bg",style:{position:"fixed",inset:0,background:"rgba(0,0,0,.65)",
     display:"flex",alignItems:"center",justifyContent:"center",zIndex:210}});
@@ -12159,9 +12222,14 @@ function renderRetentionModal(ctx,wId,rw){
   const sitText=rw.loyalty<20
     ?(L==="cs"?"Tenhle člověk má sbalené věci. Teď nebo nikdy.":"This man has his bags packed. Now or never.")
     :(L==="cs"?"Přemýšlí o odchodu do jiné hutě. Slyšel o místě ve Falknově.":"He's thinking about leaving for another foundry. Heard of a spot in Falknov.");
-  box.append(h("div",{style:{fontSize:"11px",color:"#5a2a10",marginBottom:"10px",lineHeight:"1.6",
+  const sitBox=h("div",{style:{fontSize:"11px",color:"#5a2a10",marginBottom:"10px",lineHeight:"1.6",
     padding:"8px",background:"rgba(160,48,32,.07)",borderRadius:"4px",border:"1px solid rgba(160,48,32,.15)"}},
-    "⚠️ "+sitText));
+    h("div",{style:{fontWeight:"700"}},"⚠️ "+(risk?(L==="cs"?"Hrozí odchod už příští měsíc — ":"At risk of leaving next month — ")+leaveRiskLevelText(risk,L):sitText)));
+  if(risk){
+    sitBox.append(h("div",{style:{fontStyle:"italic",marginTop:"2px"}},sitText));
+    sitBox.append(h("div",{style:{marginTop:"4px"}},(L==="cs"?"Důvody: ":"Reasons: ")+risk.reasons.map(r=>leaveRiskReasonText(r,L)).join(" · ")));
+  }
+  box.append(sitBox);
   if(unpaid>0){
     box.append(h("div",{style:{fontSize:"11px",color:"#a03020",marginBottom:"8px",fontWeight:"600"}},
       `💸 ${L==="cs"?"Dlužné mzdy":"Owed wages"}: ${mny(unpaid)} — ${L==="cs"?"to ho drásá nejvíc":"this hurts him most"}`));
@@ -12205,6 +12273,60 @@ function renderRetentionModal(ctx,wId,rw){
   modal.append(box);
   app.append(modal);
   return;
+}
+// departure.js — modal „dělník odešel": kdo, proč a co se tím mění. Fronta G._departNotices (jen UI; pravidla ji nečtou).
+function renderDepartureModal(ctx,n){
+  const {L}=ctx, cs=L==="cs";
+  const npc=NPC_ROSTER.find(x=>x.id===n.npcId)||null;
+  const fem=((npc&&npc.gender)||"m")==="f";
+  const modal=h("div",{class:"modal-bg fj-depart-modal","data-depart":n.id,style:{position:"fixed",inset:0,background:"rgba(0,0,0,.65)",
+    display:"flex",alignItems:"center",justifyContent:"center",zIndex:211}});
+  const box=h("div",{class:"retention-modal-box"});
+  const headRow=h("div",{style:{display:"flex",gap:"12px",alignItems:"flex-start",marginBottom:"12px",
+    paddingBottom:"10px",borderBottom:"1px solid rgba(42,26,10,.2)"}});
+  const portBox=h("div",{style:{width:"56px",height:"56px",borderRadius:"5px",overflow:"hidden",background:"#1a0e06",flexShrink:0,filter:"grayscale(.6)"}});
+  const imgEl=document.createElement("img");
+  const pw={...n,gender:fem?"f":"m"};
+  if(window.FajrumPortraits)FajrumPortraits.configure(imgEl,pw);else imgEl.src=`img/workers/${n.portrait||"unknown"}.jpg`;
+  imgEl.style.cssText="width:100%;height:100%;object-fit:cover;object-position:top center;";
+  imgEl.onerror=function(){this.style.display="none";};
+  portBox.appendChild(imgEl);
+  const tier=workerTier(n.lv||1);
+  const when=(cs?"sezóna ":"season ")+n.season+(cs?", měsíc ":", month ")+n.round;
+  headRow.append(portBox,h("div",{style:{flex:1}},
+    h("div",{style:{fontWeight:"700",fontSize:"14px",color:"#3a2010",marginBottom:"2px"}},
+      "👋 "+n.name+" "+(cs?(fem?"odešla z hutě":"odešel z hutě"):"has left the foundry")),
+    h("div",{style:{fontSize:"10px",color:"#8b5e34"}},`${tier.cs} · ${tier.de} lv.${n.lv} · ${when}`)));
+  box.append(headRow);
+
+  const reasons={
+    kunc:cs?"Ani mistr Kunc už nemohl tavit bez mezd, jídla a naděje. Uhasil pec a odešel.":"Not even master Kunc could keep melting without pay, food and hope. He put out the furnace and left.",
+    stubborn:cs?"I ten nejvěrnější má své meze: z prázdných hrnců a nezaplacené práce se žít nedá.":"Even the most loyal have their limits: one cannot live on empty pots and unpaid labour.",
+    debt:cs?"Huť mu dlužila mzdu a čekání ho přestalo bavit.":"The foundry owed him wages and he stopped waiting.",
+    mood:cs?"Nálada v huti byla příliš nízká.":"Morale at the foundry was too low."
+  };
+  box.append(h("div",{style:{fontSize:"11px",color:"#5a2a10",marginBottom:"10px",lineHeight:"1.6",padding:"8px",
+    background:"rgba(160,48,32,.07)",borderRadius:"4px",border:"1px solid rgba(160,48,32,.15)"}},"⚠️ "+(reasons[n.reason]||reasons.mood)));
+
+  // co se mění (jen skutečné následky)
+  const items=[];
+  const taskLbl=n.task&&n.task!=="idle"?((cs?TASK_CS:TASK_EN)[n.task]||n.task):null;
+  if(taskLbl)items.push(cs?`Úkol „${taskLbl}" zůstal bez obsazení — přeřaď někoho z party.`:`The task "${taskLbl}" is now uncovered — reassign someone from the crew.`);
+  if(n.pupils&&n.pupils.length)items.push(cs?`Žáci ${n.pupils.join(", ")} přišli o mentora, bonus +15 % XP zaniká.`:`${n.pupils.join(", ")} lost their mentor; the +15% XP bonus ends.`);
+  if(n.lastTeacher)items.push(cs?"V huti už není žádný učitel — ostatní ztrácejí bonus k XP.":"There is no teacher left in the foundry — the XP bonus for the others ends.");
+  if(n.owed>0)items.push(cs?`Huť mu dluží ${mny(n.owed)}; pohledávka je zapsána v knize dluhů (Huť › Účty).`:`The foundry owes him ${mny(n.owed)}; the claim is recorded in the ledger (Foundry › Accounts).`);
+  if(n.npcId==="npc_kunc")items.push(cs?"Mistr Kunc už ti neporadí. Rady průvodce se vrátí, až se vrátí on.":"Master Kunc can no longer advise you. The guide's advice returns when he does.");
+  if(items.length){
+    box.append(h("div",{style:{fontSize:"10px",fontWeight:"700",color:"#8b5e34",marginBottom:"5px"}},cs?"Co se mění:":"What changes:"));
+    const ul=h("div",{style:{fontSize:"11px",color:"#3a2010",lineHeight:"1.55",marginBottom:"10px"}});
+    items.forEach(t=>ul.append(h("div",{style:{marginBottom:"3px"}},"• "+t)));
+    box.append(ul);
+  }
+  const act=h("div",{style:{display:"flex",flexDirection:"column",gap:"4px"}});
+  act.append(h("button",{class:"btn btn-p","data-depart-ack":"1",style:{fontSize:"11px"},onClick:()=>departureAck(false)},cs?"Rozumím":"Understood"),
+    h("button",{class:"btn","data-depart-crew":"1",style:{fontSize:"11px",opacity:.8},onClick:()=>departureAck(true)},cs?"👥 Otevřít Partu":"👥 Open Crew"));
+  box.append(act);
+  modal.append(box);app.append(modal);
 }
 // strike.js — ruby strike modal.
 // Moved verbatim out of renderOriginal() (ui/render-original.js); locals shared with it arrive through `ctx`.
@@ -12629,6 +12751,42 @@ function renderFailureBanner(ctx){
     );
     app.append(goBanner);
   }
+}
+// leave-risk.js — upozornění na hrozící odchod dělníka: slovní stupně a důvody (pravidlo je v core/crew.js: workerLeaveRisk).
+function leaveRiskLevelText(risk,L){
+  const cs=L==="cs";
+  if(risk.level==="acute")return risk.chance>=0.4?(cs?"velmi vysoké riziko":"very high risk"):(cs?"vysoké riziko":"high risk");
+  return cs?"střední riziko":"moderate risk";
+}
+function leaveRiskReasonText(r,L){
+  const cs=L==="cs";
+  switch(r.k){
+    case"loyalty":return(cs?"💔 loajalita ":"💔 loyalty ")+r.v+" %";
+    case"debt":return(cs?"💸 dluží mu ":"💸 owed ")+mny(r.v);
+    case"health":return(cs?"🩺 zdraví ":"🩺 health ")+r.v+" %";
+    case"morale":return(cs?"📉 nízká morálka hutě ":"📉 low foundry morale ")+r.v+" %";
+    case"food":return cs?"🍞 v huti není jídlo":"🍞 no food in the foundry";
+  }
+  return"";
+}
+// proužek pod hlavičkou: kdo hrozí odchodem (akutní) a kdo je nespokojený; jen ve hře, ne při modalech
+function renderLeaveRiskBanner(ctx){
+  const {p,L}=ctx, cs=L==="cs";
+  if(p.phase!=="playing"||p.failureReason)return;
+  const list=leaveRiskList(p);if(!list.length)return;
+  const acute=list.filter(x=>x.risk.level==="acute"), watch=list.filter(x=>x.risk.level==="watch");
+  const bar=h("div",{class:"fj-leave-banner","data-leave-risk":acute.length?"acute":"watch",style:{
+    background:acute.length?"linear-gradient(90deg,rgba(160,48,32,.95),rgba(110,34,22,.97))":"rgba(139,94,52,.9)",
+    color:"#fff",padding:"6px 12px",display:"flex",justifyContent:"space-between",alignItems:"center",fontSize:"11px",
+    borderBottom:"1px solid rgba(255,255,255,.2)",flexWrap:"wrap",gap:"6px"}});
+  const parts=[];
+  const why=x=>{const rs=x.risk.reasons.filter(r=>r.k!=="loyalty");return(rs.length?rs:x.risk.reasons).map(r=>leaveRiskReasonText(r,L)).join(", ");};
+  if(acute.length)parts.push("⚠️ "+(cs?"Hrozí odchod: ":"At risk of leaving: ")+acute.map(x=>x.w.name+" ("+why(x)+")").join("; "));
+  if(watch.length)parts.push("👀 "+(cs?"Nespokojení: ":"Unhappy: ")+watch.map(x=>x.w.name).join(", "));
+  bar.append(h("span",{style:{lineHeight:"1.4",flex:"1",minWidth:"0"}},parts.join("  ·  ")),
+    h("button",{class:"btn btn-s","data-leave-open":"1",style:{fontSize:"10px",background:"rgba(255,255,255,.2)",color:"#fff",border:"1px solid rgba(255,255,255,.4)"},
+      onClick:()=>{G.tab="parta";render();}},cs?"👥 Parta":"👥 Crew"));
+  app.append(bar);
 }
 // resource-bar.js — resource bar.
 // Moved verbatim out of renderOriginal() (ui/render-original.js); locals shared with it arrive through `ctx`.
@@ -15476,8 +15634,11 @@ function renderTabParta(ctx){
           mentorSection.append(
             h("div",{style:{fontSize:"10px",fontWeight:"700",color:"#8b5e34",marginBottom:"3px"}},"📖 "+
               (L==="cs"?"Mentorství:":"Mentorship:")),
-            h("div",{style:{fontSize:"10px",color:"#5a3a1a"}},
-              `${mentorW?.name||mentorNPC?.name||w.mentorId} ${L==="cs"?"— XP +15% za každé kolo":"— XP +15% per round"}`)
+            mentorW
+              ?h("div",{style:{fontSize:"10px",color:"#5a3a1a"}},
+                `${mentorW.name} ${L==="cs"?"— XP +15% za každé kolo":"— XP +15% per round"}`)
+              :h("div",{style:{fontSize:"10px",color:"#5a3a1a",fontStyle:"italic"}},
+                `${mentorNPC?.name||w.mentorId} ${L==="cs"?"— už v huti není, bonus +15% XP neplatí":"— no longer at the foundry, the +15% XP bonus does not apply"}`)
           );
         } else {
           const mentorRounds=w.mentorRounds||0;
@@ -16845,13 +17006,22 @@ function renderOriginal(){
   }
 
   // ════════════════════════════════════════════════════════════
+  // DEPARTURE MODAL — dělník odešel (fronta G._departNotices)
+  // ════════════════════════════════════════════════════════════
+  if(Array.isArray(p._departNotices)&&p._departNotices.length>0&&p.phase==="playing"){
+    renderDepartureModal(ctx,p._departNotices[0]);
+    return;
+  }
+
+  // ════════════════════════════════════════════════════════════
   // RETENTION MODAL — dělník uvažuje o odchodu
   // ════════════════════════════════════════════════════════════
   if(p._retentionPending&&p._retentionPending.length>0&&p.phase==="playing"){
     const wId=p._retentionPending[0];
     const rw=p.workers.find(x=>x.id===wId);
-    if(rw){
-      renderRetentionModal(ctx,wId,rw);
+    const risk=rw?workerLeaveRisk(rw,p):null;
+    if(rw&&risk.level==="acute"){   // modal jen při akutním riziku; „uvažuje o odchodu" ukáže proužek pod hlavičkou
+      renderRetentionModal(ctx,wId,rw,risk);
       return;
     }else{
       dropStaleRetention(wId);
@@ -16861,6 +17031,7 @@ function renderOriginal(){
   // Frame (build order = visual order): header, round bar, resources, season panel, tab bar + content container
   renderHeader(ctx);
   renderFailureBanner(ctx);
+  renderLeaveRiskBanner(ctx);
   renderRoundBar(ctx);
   Object.assign(ctx,renderResourceBar(ctx));
   Object.assign(ctx,renderSeasonPanel(ctx));

@@ -83,13 +83,22 @@ function renderOriginal(){
   }
 
   // ════════════════════════════════════════════════════════════
+  // DEPARTURE MODAL — dělník odešel (fronta G._departNotices)
+  // ════════════════════════════════════════════════════════════
+  if(Array.isArray(p._departNotices)&&p._departNotices.length>0&&p.phase==="playing"){
+    renderDepartureModal(ctx,p._departNotices[0]);
+    return;
+  }
+
+  // ════════════════════════════════════════════════════════════
   // RETENTION MODAL — dělník uvažuje o odchodu
   // ════════════════════════════════════════════════════════════
   if(p._retentionPending&&p._retentionPending.length>0&&p.phase==="playing"){
     const wId=p._retentionPending[0];
     const rw=p.workers.find(x=>x.id===wId);
-    if(rw){
-      renderRetentionModal(ctx,wId,rw);
+    const risk=rw?workerLeaveRisk(rw,p):null;
+    if(rw&&risk.level==="acute"){   // modal jen při akutním riziku; „uvažuje o odchodu" ukáže proužek pod hlavičkou
+      renderRetentionModal(ctx,wId,rw,risk);
       return;
     }else{
       dropStaleRetention(wId);
@@ -99,6 +108,7 @@ function renderOriginal(){
   // Frame (build order = visual order): header, round bar, resources, season panel, tab bar + content container
   renderHeader(ctx);
   renderFailureBanner(ctx);
+  renderLeaveRiskBanner(ctx);
   renderRoundBar(ctx);
   Object.assign(ctx,renderResourceBar(ctx));
   Object.assign(ctx,renderSeasonPanel(ctx));

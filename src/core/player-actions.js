@@ -345,6 +345,12 @@ function retentionIgnore(wId){
   G._retentionPending=(G._retentionPending||[]).filter(id=>id!==wId);
   Fx.render();
 }
+// departure modal (a worker has left): the queue G._departNotices is UI-only state, nothing in the rules reads it
+function departureAck(openCrew){
+  if(Array.isArray(G._departNotices))G._departNotices.shift();
+  if(openCrew)G.tab="parta";
+  Fx.render();
+}
 function dropStaleRetention(wId){G._retentionPending=(G._retentionPending||[]).filter(id=>id!==wId);}   // render-time clean-up when the worker is gone
 // Parta tab → debts
 function payAllOwedWages(){

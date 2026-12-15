@@ -1,7 +1,7 @@
 // retention.js — retention modal (a worker considers leaving).
 // Moved verbatim out of renderOriginal() (ui/render-original.js); locals shared with it arrive through `ctx`.
 
-function renderRetentionModal(ctx,wId,rw){
+function renderRetentionModal(ctx,wId,rw,risk){
   const {L,p}=ctx;
   const modal=h("div",{class:"modal-bg",style:{position:"fixed",inset:0,background:"rgba(0,0,0,.65)",
     display:"flex",alignItems:"center",justifyContent:"center",zIndex:210}});
@@ -34,9 +34,14 @@ function renderRetentionModal(ctx,wId,rw){
   const sitText=rw.loyalty<20
     ?(L==="cs"?"Tenhle člověk má sbalené věci. Teď nebo nikdy.":"This man has his bags packed. Now or never.")
     :(L==="cs"?"Přemýšlí o odchodu do jiné hutě. Slyšel o místě ve Falknově.":"He's thinking about leaving for another foundry. Heard of a spot in Falknov.");
-  box.append(h("div",{style:{fontSize:"11px",color:"#5a2a10",marginBottom:"10px",lineHeight:"1.6",
+  const sitBox=h("div",{style:{fontSize:"11px",color:"#5a2a10",marginBottom:"10px",lineHeight:"1.6",
     padding:"8px",background:"rgba(160,48,32,.07)",borderRadius:"4px",border:"1px solid rgba(160,48,32,.15)"}},
-    "⚠️ "+sitText));
+    h("div",{style:{fontWeight:"700"}},"⚠️ "+(risk?(L==="cs"?"Hrozí odchod už příští měsíc — ":"At risk of leaving next month — ")+leaveRiskLevelText(risk,L):sitText)));
+  if(risk){
+    sitBox.append(h("div",{style:{fontStyle:"italic",marginTop:"2px"}},sitText));
+    sitBox.append(h("div",{style:{marginTop:"4px"}},(L==="cs"?"Důvody: ":"Reasons: ")+risk.reasons.map(r=>leaveRiskReasonText(r,L)).join(" · ")));
+  }
+  box.append(sitBox);
   if(unpaid>0){
     box.append(h("div",{style:{fontSize:"11px",color:"#a03020",marginBottom:"8px",fontWeight:"600"}},
       `💸 ${L==="cs"?"Dlužné mzdy":"Owed wages"}: ${mny(unpaid)} — ${L==="cs"?"to ho drásá nejvíc":"this hurts him most"}`));

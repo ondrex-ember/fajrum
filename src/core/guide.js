@@ -151,12 +151,17 @@ function guideState(){
   return G.guide;
 }
 const guideOn=()=>!!(G.guide&&G.guide.on===true);
+// Průvodce je Kunc: radí, jen dokud je v huti. Po jeho odchodu mlčí (stav průvodce zůstává) a po návratu naváže.
+const guideKuncHere=()=>_gWs().some(w=>w.npcId==="npc_kunc");
+// průvodce je zapnutý, ale Kunc není v partě → karta ukáže jen krátké oznámení
+const guideAway=()=>guideOn()&&G.phase==="playing"&&!guideKuncHere();
 // nová hra: Easy zapnuto, Normal vypnuto (nabízí se v úvodním modálu)
 function guideInitForDifficulty(diff){G.guide={on:diff==="easy",done:[],snooze:{}};}
 
 // Krok, který se má teď ukázat, nebo null. Čistá funkce stavu. Krok, jehož tlačítko nejde použít, se ukáže jen když není žádný jiný.
 function guideCurrentStep(){
   if(!guideOn())return null;
+  if(!guideKuncHere())return null;
   if(G.phase!=="playing")return null;
   const done=G.guide.done||[], snooze=G.guide.snooze||{}, now=_gMonthIndex();
   let blocked=null, lesson=null;
@@ -180,7 +185,7 @@ function guideSnooze(id){if(!_GUIDE_BY_ID[id])return;guideState().snooze[id]=_gM
 // tlačítko CTA (nebo „Rozumím" u informačního kroku). Jednorázové kroky zůstanou hotové; krok bez akce, který se může vracet, se jen skryje pro tento měsíc.
 function guideDo(id){
   const s=_GUIDE_BY_ID[id];if(!s)return;
-  if(!guideOn())return;
+  if(!guideOn()||!guideKuncHere())return;
   if(s.act&&_guideCanAct(s))s.act();
   if(s.oneShot){const d=guideState().done;if(!d.includes(id))d.push(id);}
   else if(!s.act)guideState().snooze[id]=_gMonthIndex();
